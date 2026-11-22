@@ -12,6 +12,8 @@
 #include "MarketAPI/MarketGateWay.hpp"
 #include "HPPackClient.h"
 #include "PubServer.hpp"
+#include "DataLogger.hpp"
+
 
 class XMarketCenter
 {
@@ -44,6 +46,7 @@ private:
     MarketGateWay* m_MarketGateWay;
     std::thread* m_pHandleThread;
     std::thread* m_pPullThread;
+    DataLogger* m_DataLogger;
 };
 
 #endif // MARKETCENTER_H

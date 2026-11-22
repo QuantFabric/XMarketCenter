@@ -4,6 +4,7 @@ MarketCenterConfig:
   ExchangeID: CFFEX
   BussinessType: 3
   ToMonitor : true
+  SaveData: true
   Future : true
   TotalTick: 28801
   MarketServer: PubServer

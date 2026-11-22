@@ -8,6 +8,7 @@ XMarketCenter::XMarketCenter()
     m_PackClient = NULL;
     m_PubServer = NULL;
     m_MarketGateWay = NULL;
+    m_DataLogger = NULL;
 }
 
 XMarketCenter::~XMarketCenter()
@@ -20,6 +21,8 @@ XMarketCenter::~XMarketCenter()
         m_PubServer = NULL;
         delete m_MarketGateWay;
         m_MarketGateWay = NULL;
+        delete m_DataLogger;
+        m_DataLogger = NULL;
     }
 }
 
@@ -31,12 +34,12 @@ bool XMarketCenter::LoadConfig(const char *yml)
     {
         Utils::gLogger->Log->info("XMarketCenter::LoadConfig {} successed", yml);
         Utils::gLogger->Log->info("MarketCenter::LoadConfig ExchangeID:{} ServerIP:{} Port:{} TotalTick:{} MarketServer:{} "
-                "RecvTimeOut:{} APIConfig:{} TickerListPath:{} ToMonitor:{} Future:{}",
+                "RecvTimeOut:{} APIConfig:{} TickerListPath:{} ToMonitor:{} Future:{} SaveData:{}",
                 m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.ServerIP, 
                 m_MarketCenterConfig.Port, m_MarketCenterConfig.TotalTick,
                 m_MarketCenterConfig.MarketServer, m_MarketCenterConfig.RecvTimeOut, 
                 m_MarketCenterConfig.APIConfig, m_MarketCenterConfig.TickerListPath,
-                m_MarketCenterConfig.ToMonitor, m_MarketCenterConfig.Future);
+                m_MarketCenterConfig.ToMonitor, m_MarketCenterConfig.Future, m_MarketCenterConfig.SaveData);
     }
     else
     {
@@ -89,6 +92,7 @@ void XMarketCenter::LoadMarketGateWay(const std::string& soPath)
 
 void XMarketCenter::Run()
 {
+    m_DataLogger = Utils::Singleton<DataLogger>::GetInstance();
     // 信息采集客户端
     m_PackClient = new HPPackClient(m_MarketCenterConfig.ServerIP.c_str(), m_MarketCenterConfig.Port);
     m_PackClient->Start();
@@ -100,8 +104,8 @@ void XMarketCenter::Run()
     message.MessageType = Message::EMessageType::EEventLog;
     message.EventLog.Level = Message::EEventLogLevel::EINFO;
     strncpy(message.EventLog.App, "XMarketCenter", sizeof(message.EventLog.App));
-    fmt::format_to_n(message.EventLog.Event, sizeof(message.EventLog.Event), 
-                    "XMarketCenter {} Start, MarketServer:{}", 
+    snprintf(message.EventLog.Event, sizeof(message.EventLog.Event), 
+                    "XMarketCenter %s Start, MarketServer:%s", 
                     m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.MarketServer);
     strncpy(message.EventLog.UpdateTime, Utils::getCurrentTimeUs(), sizeof(message.EventLog.UpdateTime));
     m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&message), sizeof(message));
@@ -163,6 +167,10 @@ void XMarketCenter::HandleMarketData()
                         if(m_MarketCenterConfig.ToMonitor)
                         {
                             m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&msg), sizeof(msg));
+                        }
+                        if(m_MarketCenterConfig.SaveData)
+                        {
+                            m_DataLogger->WriteFutureMarketData(msg.FutureMarketData);
                         }
                     }
                 }
