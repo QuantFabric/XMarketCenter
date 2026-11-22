@@ -106,7 +106,7 @@ void XMarketCenter::Run()
     strncpy(message.EventLog.App, "XMarketCenter", sizeof(message.EventLog.App));
     snprintf(message.EventLog.Event, sizeof(message.EventLog.Event), 
                     "XMarketCenter %s Start, MarketServer:%s", 
-                    m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.MarketServer);
+                    m_MarketCenterConfig.ExchangeID.c_str(), m_MarketCenterConfig.MarketServer.c_str());
     strncpy(message.EventLog.UpdateTime, Utils::getCurrentTimeUs(), sizeof(message.EventLog.UpdateTime));
     m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&message), sizeof(message));
 
