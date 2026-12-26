@@ -16,13 +16,14 @@
 #include "YMLConfig.hpp"
 #include "MarketGateWay.hpp"
 
+
 class RawMarketGateWay : public MarketGateWay
 {
 public:
     virtual void Run()
     {
         m_PacketSocket = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IP));
-        m_Logger->Log->info("RawMarketGateWay::Run Capture {} Packet m_IPDiagramLen:{} m_MessageLen:{} m_PacketSocket:{}", 
+        FMTLOG(fmtlog::INF, "RawMarketGateWay::Run Capture {} Packet m_IPDiagramLen:{} m_MessageLen:{} m_PacketSocket:{}",
                             m_Device, m_IPDiagramLen, m_MessageLen, m_PacketSocket);
         bool ret = true;
         ret = ret && SetPromisc(m_PacketSocket, m_Device.c_str(), 1);
@@ -42,7 +43,7 @@ public:
             int ret = read(m_PacketSocket, m_IPDatagramBuffer, m_IPDiagramLen);
             if (ret < 0)
             {
-                m_Logger->Log->error("RawMarketGateWay::Run Read Datagram Error {}", ret);
+                FMTLOG(fmtlog::ERR, "RawMarketGateWay::Run Read Datagram Error {}", ret);
                 sleep(1);
                 return;
             }
@@ -79,7 +80,7 @@ public:
                         while(!m_MarketMessageQueue.Push(message));
                         TickerSet.insert(Ticker);
                     }
-                    m_Logger->Log->debug("RawMarketGateWay::Run Ticker:{} Tick:{}", Ticker, m_MarketData.Tick);
+                    FMTLOG(fmtlog::DBG, "RawMarketGateWay::Run Ticker:{} Tick:{}", Ticker, m_MarketData.Tick);
                 }
             }
         }
@@ -102,7 +103,7 @@ protected:
                 ret = true;
             }
         }
-        m_Logger->Log->info("RawMarketGateWay::SetPromisc {} Socket:{} ret:{}", szIfName, sockfd, ret);
+        FMTLOG(fmtlog::INF, "RawMarketGateWay::SetPromisc {} Socket:{} ret:{}", szIfName, sockfd, ret);
         return ret;
     }
     // 网卡绑定
@@ -121,7 +122,7 @@ protected:
             sl.sll_ifindex = ifr.ifr_ifindex;
             ret = bind(sockfd, (struct sockaddr *)&sl, sizeof(sl)) == 0;
         }
-        m_Logger->Log->info("RawMarketGateWay::BindDevice {} Socket:{} ret:{}", device, sockfd, ret);
+        FMTLOG(fmtlog::INF, "RawMarketGateWay::BindDevice {} Socket:{} ret:{}", device, sockfd, ret);
         return ret;
     }
 protected:

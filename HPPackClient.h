@@ -9,9 +9,9 @@
 #include <vector>
 #include <list>
 #include <unistd.h>
-#include "Logger.h"
 #include "PackMessage.hpp"
 #include "LockFreeQueue.hpp"
+#include "FMTLogger.hpp"
 
 class HPPackClient
 {

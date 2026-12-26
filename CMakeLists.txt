@@ -9,8 +9,8 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/)
 SET(AppVersion 0.9.5)
 SET(XMarketCenter_Version ${PROJECT_NAME}_${AppVersion})
 
-set(CMAKE_CXX_FLAGS "-fPIC")
-
+set(CMAKE_CXX_FLAGS "-g -fPIC -O3 -Wfatal-errors -Wl,-export-dynamic")
+add_compile_options(-fno-gnu-unique)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 # 默认输出debug版
@@ -19,6 +19,8 @@ SET(CMAKE_BUILD_TYPE "Debug")
 #SET(CMAKE_BUILD_TYPE "RelWithDebInfo")
 set(CMAKE_CXX_STANDARD 17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+add_definitions(-DFMT_HEADER_ONLY)
+add_definitions(-DFMTLOG_HEADER_ONLY)
 
 macro(Get_CommitID APP_COMMITID)   
     find_package(Git QUIET)     # 查找Git，QUIET静默方式不报错
@@ -87,6 +89,10 @@ link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/HP-Socket/5.8.2/lib)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/SPDLog/1.8.5/include/)
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/SPDLog/1.8.5/lib)
 
+# FMTLogger
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/FMTLogger/include/)
+link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/FMTLogger/lib)
+
 # YAML-CPP
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/YAML-CPP/0.9.0/include/)
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/YAML-CPP/0.9.0/lib)
@@ -98,9 +104,9 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../SHMServer/)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../XAPI/parallel_hashmap/)
 
 set(SOURCES main.cpp 
+            DataLogger.cpp
             HPPackClient.cpp
-            XMarketCenter.cpp 
-            ${CMAKE_CURRENT_SOURCE_DIR}/../Utils/Logger.cpp)
+            XMarketCenter.cpp)
 
 add_executable(${XMarketCenter_Version} ${SOURCES})
 

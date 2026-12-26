@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include "EESQuoteApi.h"
 #include "YMLConfig.hpp"
-#include "Logger.h"
 #include "MarketGateWay.hpp"
 #include "PackMessage.hpp"
 

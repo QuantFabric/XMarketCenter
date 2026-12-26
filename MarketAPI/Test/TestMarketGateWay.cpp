@@ -15,7 +15,7 @@ TestMarketGateWay::~TestMarketGateWay()
 
 bool TestMarketGateWay::LoadAPIConfig()
 {
-    m_Logger->Log->info("TestMarketGateWay::LoadAPIConfig");
+    FMTLOG(fmtlog::INF, "TestMarketGateWay::LoadAPIConfig");
     // Load API Config
 
     return true;
@@ -23,7 +23,7 @@ bool TestMarketGateWay::LoadAPIConfig()
 
 void TestMarketGateWay::Run()
 {
-    m_Logger->Log->info("TestMarketGateWay::Run Start Test Market GateWay");
+    FMTLOG(fmtlog::INF, "TestMarketGateWay::Run Start Test Market GateWay");
     while(true)
     {
         static int Tick = 0;
@@ -37,7 +37,7 @@ void TestMarketGateWay::Run()
         message.MessageType = Message::EMessageType::EFutureMarketData;
         memcpy(&message.FutureMarketData, &m_MarketData, sizeof(message.FutureMarketData));
         while(!m_MarketMessageQueue.Push(message));
-        m_Logger->Log->info("TestMarketGateWay::Run Pull Market Data, UpdateTime:{}", Utils::getCurrentTimeUs());
+        FMTLOG(fmtlog::INF, "TestMarketGateWay::Run Pull Market Data, UpdateTime:{}", Utils::getCurrentTimeUs());
 
         usleep(500*1000);
     }

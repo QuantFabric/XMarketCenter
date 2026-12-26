@@ -19,17 +19,17 @@ bool XueQiuMarketGateWay::LoadAPIConfig()
     std::string errorBuffer;
     if(Utils::LoadCrawlerMarkeSourceConfig(m_MarketCenterConfig.APIConfig.c_str(), m_CrawlerMarketSourceConfig, errorBuffer))
     {
-        m_Logger->Log->info("XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
+        FMTLOG(fmtlog::INF, "XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
         m_Script = m_CrawlerMarketSourceConfig.Script;
         m_TimeOut = m_CrawlerMarketSourceConfig.TimeOut;
         m_Source = m_CrawlerMarketSourceConfig.Source;
-        m_Logger->Log->info("XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig Source:{} TimeOut:{} Script:{}", 
+        FMTLOG(fmtlog::INF, "XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig Source:{} TimeOut:{} Script:{}",
                             m_Source, m_TimeOut, m_Script);
     }
     else
     {
         ret = false;
-        m_Logger->Log->error("XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
+        FMTLOG(fmtlog::ERR, "XueQiuMarketGateWay::LoadCrawlerMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
     }
     return ret;
 }
@@ -69,7 +69,7 @@ bool XueQiuMarketGateWay::ParseMarketData(const std::vector<std::string> &market
         {
             line += (market.at(i) + " ");
         }
-        m_Logger->Log->error("XueQiuMarketGateWay::ParseMarketData fileds:{} line:{}", market.size(), line);
+        FMTLOG(fmtlog::ERR, "XueQiuMarketGateWay::ParseMarketData fileds:{} line:{}", market.size(), line);
         ret = false;
     }
     return ret;

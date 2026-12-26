@@ -17,7 +17,7 @@ class CrawlerMarketGateWay : public MarketGateWay
 public:
     virtual void Run()
     {
-        m_Logger->Log->info("CrawlerMarketGateWay::Run Crawler {} {}", m_Source, m_Script);
+        FMTLOG(fmtlog::INF, "CrawlerMarketGateWay::Run Crawler {} {}", m_Source, m_Script);
         while(true)
         {
             std::vector<std::string> result;
@@ -42,7 +42,7 @@ public:
                             while(!m_MarketMessageQueue.Push(message));
                         }
                     }
-                    m_Logger->Log->debug("CrawlerMarketGateWay::Run line:{}", result.at(i));
+                    FMTLOG(fmtlog::DBG, "CrawlerMarketGateWay::Run line:{}", result.at(i));
                 }
             }
             usleep(m_TimeOut * 1000);

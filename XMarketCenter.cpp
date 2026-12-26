@@ -1,8 +1,6 @@
 #include "XMarketCenter.h"
 
 using namespace std;
-extern Utils::Logger *gLogger;
-
 XMarketCenter::XMarketCenter()
 {
     m_PackClient = NULL;
@@ -32,8 +30,8 @@ bool XMarketCenter::LoadConfig(const char *yml)
     std::string errorBuffer;
     if(Utils::LoadMarketCenterConfig(yml, m_MarketCenterConfig, errorBuffer))
     {
-        Utils::gLogger->Log->info("XMarketCenter::LoadConfig {} successed", yml);
-        Utils::gLogger->Log->info("MarketCenter::LoadConfig ExchangeID:{} ServerIP:{} Port:{} TotalTick:{} MarketServer:{} "
+        FMTLOG(fmtlog::INF, "XMarketCenter::LoadConfig {} successed", yml);
+        FMTLOG(fmtlog::INF, "MarketCenter::LoadConfig ExchangeID:{} ServerIP:{} Port:{} TotalTick:{} MarketServer:{} "
                 "RecvTimeOut:{} APIConfig:{} TickerListPath:{} ToMonitor:{} Future:{} SaveData:{}",
                 m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.ServerIP, 
                 m_MarketCenterConfig.Port, m_MarketCenterConfig.TotalTick,
@@ -44,11 +42,11 @@ bool XMarketCenter::LoadConfig(const char *yml)
     else
     {
         ret = false;
-        Utils::gLogger->Log->error("XMarketCenter::LoadConfig {} failed, {}", yml, errorBuffer);
+        FMTLOG(fmtlog::ERR, "XMarketCenter::LoadConfig {} failed, {}", yml, errorBuffer);
     }
     if(Utils::LoadTickerList(m_MarketCenterConfig.TickerListPath.c_str(), m_TickerPropertyVec, errorBuffer))
     {
-        Utils::gLogger->Log->info("XMarketCenter::LoadTickerList {} successed", m_MarketCenterConfig.TickerListPath);
+        FMTLOG(fmtlog::INF, "XMarketCenter::LoadTickerList {} successed", m_MarketCenterConfig.TickerListPath);
         for(auto it = m_TickerPropertyVec.begin(); it != m_TickerPropertyVec.end(); ++it)
         {
             if(m_MarketCenterConfig.ExchangeID == it->ExchangeID)
@@ -61,7 +59,7 @@ bool XMarketCenter::LoadConfig(const char *yml)
     else
     {
         ret = false;
-        Utils::gLogger->Log->error("XMarketCenter::LoadTickerList {} failed, {}", m_MarketCenterConfig.TickerListPath, errorBuffer);
+        FMTLOG(fmtlog::ERR, "XMarketCenter::LoadTickerList {} failed, {}", m_MarketCenterConfig.TickerListPath, errorBuffer);
     }
     return ret;
 }
@@ -69,7 +67,7 @@ bool XMarketCenter::LoadConfig(const char *yml)
 void XMarketCenter::SetCommand(const std::string& cmd)
 {
     m_Command = cmd;
-    Utils::gLogger->Log->info("XMarketCenter::SetCommand cmd:{}", m_Command);
+    FMTLOG(fmtlog::INF, "XMarketCenter::SetCommand cmd:{}", m_Command);
 }
 
 void XMarketCenter::LoadMarketGateWay(const std::string& soPath)
@@ -78,14 +76,13 @@ void XMarketCenter::LoadMarketGateWay(const std::string& soPath)
     m_MarketGateWay = XPluginEngine<MarketGateWay>::LoadPlugin(soPath, errorString);
     if(NULL == m_MarketGateWay)
     {
-        Utils::gLogger->Log->error("XMarketCenter::LoadMarketGateWay {} failed, {}", soPath, errorString);
+        FMTLOG(fmtlog::ERR, "XMarketCenter::LoadMarketGateWay {} failed, {}", soPath, errorString);
         sleep(1);
         exit(-1);
     }
     else
     {
-        Utils::gLogger->Log->info("XMarketCenter::LoadMarketGateWay {} successed", soPath);
-        m_MarketGateWay->SetLogger(Utils::Singleton<Utils::Logger>::GetInstance());
+        FMTLOG(fmtlog::INF, "XMarketCenter::LoadMarketGateWay {} successed", soPath);
         m_MarketGateWay->SetMarketConfig(m_MarketCenterConfig);
     }
 }
@@ -113,7 +110,7 @@ void XMarketCenter::Run()
     // Update App Status
     InitAppStatus();
     // 启动行情发布服务
-    Utils::gLogger->Log->info("XMarketCenter::Run Start PubServer");
+    FMTLOG(fmtlog::INF, "XMarketCenter::Run Start PubServer");
     m_PubServer = new PubServer();
     m_PubServer->Start(m_MarketCenterConfig.MarketServer, m_MarketCenterConfig.CPUSET.at(2));
 
@@ -130,7 +127,7 @@ void XMarketCenter::PullMarketData()
     bool ret = Utils::ThreadBind(pthread_self(), m_MarketCenterConfig.CPUSET.at(0));
     if(NULL != m_MarketGateWay)
     {
-        Utils::gLogger->Log->info("XMarketCenter::PullMarketData start thread to pull Market Data. CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(0), ret);
+        FMTLOG(fmtlog::INF, "XMarketCenter::PullMarketData start thread to pull Market Data. CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(0), ret);
         m_MarketGateWay->Run();
     }
 }
@@ -138,11 +135,11 @@ void XMarketCenter::PullMarketData()
 void XMarketCenter::HandleMarketData()
 {
     bool ret = Utils::ThreadBind(pthread_self(), m_MarketCenterConfig.CPUSET.at(1));
-    Utils::gLogger->Log->info("XMarketCenter::HandleMarketData start thread CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(1), ret);
+    FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData start thread CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(1), ret);
     Message::PackMessage msg;
     if(m_MarketCenterConfig.BusinessType == Message::EBusinessType::EFUTURE)
     {
-        Utils::gLogger->Log->info("XMarketCenter::HandleMarketData Future Market Data");
+        FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData Future Market Data");
         while (true)
         {
             // receive data from queue to update last data
@@ -154,13 +151,13 @@ void XMarketCenter::HandleMarketData()
                     bool ok = MarketData::Check(msg.FutureMarketData);
                     if(ok)
                     {
-                        Utils::gLogger->Log->debug("XMarketCenter::HandleMarketData Receive Future Ticker:{}", msg.FutureMarketData.Ticker);
+                        FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Future Ticker:{}", msg.FutureMarketData.Ticker);
                         if(m_PubServer->Push(msg))
                         {
                         }
                         else
                         {
-                            Utils::gLogger->Log->error("XMarketCenter::HandleMarketData Send Future Data failed, Ticker:{} PubServer m_SendQueue full", 
+                            FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Future Data failed, Ticker:{} PubServer m_SendQueue full",
                                                     msg.FutureMarketData.Ticker);
                         }
                         // Forward to Monitor
@@ -185,13 +182,13 @@ void XMarketCenter::HandleMarketData()
                 bool ret = m_PackClient->m_MarketMessageQueue.Pop(msg);
                 if(ret)
                 {
-                    Utils::gLogger->Log->debug("XMarketCenter::HandleMarketData Receive Spot Ticker:{}", msg.FutureMarketData.Ticker);
+                    FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Spot Ticker:{}", msg.FutureMarketData.Ticker);
                     if(m_PubServer->Push(msg))
                     {
                     }
                     else
                     {
-                        Utils::gLogger->Log->error("XMarketCenter::HandleMarketData Send Spot Data failed, Ticker:{} PubServer m_SendQueue full", 
+                        FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Spot Data failed, Ticker:{} PubServer m_SendQueue full",
                                                     msg.FutureMarketData.Ticker);
                     }
                 }
@@ -205,7 +202,7 @@ void XMarketCenter::HandleMarketData()
     }
     else if(m_MarketCenterConfig.BusinessType == Message::EBusinessType::ESPOT)
     {
-        Utils::gLogger->Log->info("XMarketCenter::HandleMarketData Spot Market Data");
+        FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData Spot Market Data");
         // 现货行情数据处理
         while(true)
         {
@@ -225,7 +222,7 @@ void XMarketCenter::HandleMarketData()
                 {
                     m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&msg), sizeof(msg));
                 }
-                Utils::gLogger->Log->debug("XMarketCenter::HandleMarketData Ticker:{} UpdateTime:{}",
+                FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Ticker:{} UpdateTime:{}",
                                          msg.SpotMarketData.Ticker, msg.SpotMarketData.UpdateTime);
             }
             m_PackClient->m_MarketMessageQueue.Pop(msg);
@@ -241,13 +238,13 @@ void XMarketCenter::HandleMarketData()
                 bool ret = m_MarketGateWay->m_MarketMessageQueue.Pop(msg);
                 if(ret)
                 {
-                    Utils::gLogger->Log->debug("XMarketCenter::HandleMarketData Receive Stock Ticker:{}", msg.StockMarketData.Ticker);
+                    FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Stock Ticker:{}", msg.StockMarketData.Ticker);
                     if(m_PubServer->Push(msg))
                     {
                     }
                     else
                     {
-                        Utils::gLogger->Log->error("XMarketCenter::HandleMarketData Send Stock Data failed, Ticker:{} PubServer m_SendQueue full", 
+                        FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Stock Data failed, Ticker:{} PubServer m_SendQueue full",
                                                 msg.StockMarketData.Ticker);
                     }
                     // Forward to Monitor

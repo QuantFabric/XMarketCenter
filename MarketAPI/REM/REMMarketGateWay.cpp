@@ -14,8 +14,8 @@ bool REMMarketGateWay::LoadAPIConfig()
     std::string errorBuffer;
     if(Utils::LoadREMMarkeSourceConfig(m_MarketCenterConfig.APIConfig.c_str(), m_REMMarketSourceConfig, errorBuffer))
     {
-        m_Logger->Log->info("REMMarketGateWay::LoadREMMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
-        m_Logger->Log->info("REMMarketGateWay Account:{} Password:{} FrontIP:{} FrontPort:{} MultiCastIP:{} MultiCastPort:{} LocalIP:{} LocalPort:{} TickerListPath:{}", 
+        FMTLOG(fmtlog::INF, "REMMarketGateWay::LoadREMMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
+        FMTLOG(fmtlog::INF, "REMMarketGateWay Account:{} Password:{} FrontIP:{} FrontPort:{} MultiCastIP:{} MultiCastPort:{} LocalIP:{} LocalPort:{} TickerListPath:{}",
                             m_REMMarketSourceConfig.Account, m_REMMarketSourceConfig.Password,
                             m_REMMarketSourceConfig.FrontIP, m_REMMarketSourceConfig.FrontPort,
                             m_REMMarketSourceConfig.MultiCastIP, m_REMMarketSourceConfig.MultiCastPort,
@@ -25,7 +25,7 @@ bool REMMarketGateWay::LoadAPIConfig()
     else
     {
         ret = false;
-        m_Logger->Log->error("REMMarketGateWay::LoadREMMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
+        FMTLOG(fmtlog::ERR, "REMMarketGateWay::LoadREMMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
     }
     return ret;
 }
@@ -35,7 +35,7 @@ void REMMarketGateWay::Run()
     m_pEESQuoteApi = CreateEESQuoteApi();
     if(m_pEESQuoteApi == NULL)
     {
-        m_Logger->Log->error("REMMarketGateWay::Run CreateEESQuoteApi failed");
+        FMTLOG(fmtlog::ERR, "REMMarketGateWay::Run CreateEESQuoteApi failed");
         return;
     }
     if(true) // TCP 
@@ -123,49 +123,49 @@ void REMMarketGateWay::ParseMarketData(const EESMarketDepthQuoteData& DepthQuote
 
 void REMMarketGateWay::PrintDepthMarketData(const EESMarketDepthQuoteData* pDepthMarketData)
 {
-    m_Logger->Log->debug("====================================={}===============================", pDepthMarketData->InstrumentID);
-    m_Logger->Log->debug("TradingDay {}", pDepthMarketData->TradingDay);
-    m_Logger->Log->debug("ExchangeID {}", pDepthMarketData->ExchangeID);
-    m_Logger->Log->debug("Ticker {}", pDepthMarketData->InstrumentID);
-    m_Logger->Log->debug("ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
-    m_Logger->Log->debug("LastPrice {}", pDepthMarketData->LastPrice);
-    m_Logger->Log->debug("Volume {}", pDepthMarketData->Volume);
-    m_Logger->Log->debug("PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
-    m_Logger->Log->debug("PreClosePrice {}", pDepthMarketData->PreClosePrice);
-    m_Logger->Log->debug("PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
-    m_Logger->Log->debug("OpenPrice {}", pDepthMarketData->OpenPrice);
-    m_Logger->Log->debug("HighestPrice {}", pDepthMarketData->HighestPrice);
-    m_Logger->Log->debug("LowestPrice {}", pDepthMarketData->LowestPrice);
-    m_Logger->Log->debug("Turnover {}", pDepthMarketData->Turnover);
-    m_Logger->Log->debug("OpenInterest {}", pDepthMarketData->OpenInterest);
-    m_Logger->Log->debug("ClosePrice {}", pDepthMarketData->ClosePrice);
-    m_Logger->Log->debug("SettlementPrice {}", pDepthMarketData->SettlementPrice);
-    m_Logger->Log->debug("UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
-    m_Logger->Log->debug("PreDelta {}", pDepthMarketData->PreDelta);
-    m_Logger->Log->debug("CurrDelta {}", pDepthMarketData->CurrDelta);
-    m_Logger->Log->debug("UpdateTime {}", pDepthMarketData->UpdateTime);
-    m_Logger->Log->debug("UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
-    m_Logger->Log->debug("BidPrice1 {}", pDepthMarketData->BidPrice1);
-    m_Logger->Log->debug("BidVolume1 {}", pDepthMarketData->BidVolume1);
-    m_Logger->Log->debug("AskPrice1 {}", pDepthMarketData->AskPrice1);
-    m_Logger->Log->debug("AskVolume1 {}", pDepthMarketData->AskVolume1);
-    m_Logger->Log->debug("BidPrice2 {}", pDepthMarketData->BidPrice2);
-    m_Logger->Log->debug("BidVolume2 {}", pDepthMarketData->BidVolume2);
-    m_Logger->Log->debug("AskPrice2 {}", pDepthMarketData->AskPrice2);
-    m_Logger->Log->debug("AskVolume2 {}", pDepthMarketData->AskVolume2);
-    m_Logger->Log->debug("BidPrice3 {}", pDepthMarketData->BidPrice3);
-    m_Logger->Log->debug("BidVolume3 {}", pDepthMarketData->BidVolume3);
-    m_Logger->Log->debug("AskPrice3 {}", pDepthMarketData->AskPrice3);
-    m_Logger->Log->debug("AskVolume3 {}", pDepthMarketData->AskVolume3);
-    m_Logger->Log->debug("BidPrice4 {}", pDepthMarketData->BidPrice4);
-    m_Logger->Log->debug("BidVolume4 {}", pDepthMarketData->BidVolume4);
-    m_Logger->Log->debug("AskPrice4 {}", pDepthMarketData->AskPrice4);
-    m_Logger->Log->debug("AskVolume4 {}", pDepthMarketData->AskVolume4);
-    m_Logger->Log->debug("BidPrice5 {}", pDepthMarketData->BidPrice5);
-    m_Logger->Log->debug("BidVolume5 {}", pDepthMarketData->BidVolume5);
-    m_Logger->Log->debug("AskPrice5 {}", pDepthMarketData->AskPrice5);
-    m_Logger->Log->debug("AskVolume5 {}", pDepthMarketData->AskVolume5);
-    m_Logger->Log->debug("AveragePrice {}", pDepthMarketData->AveragePrice);
+    FMTLOG(fmtlog::DBG, "====================================={}===============================", pDepthMarketData->InstrumentID);
+    FMTLOG(fmtlog::DBG, "TradingDay {}", pDepthMarketData->TradingDay);
+    FMTLOG(fmtlog::DBG, "ExchangeID {}", pDepthMarketData->ExchangeID);
+    FMTLOG(fmtlog::DBG, "Ticker {}", pDepthMarketData->InstrumentID);
+    FMTLOG(fmtlog::DBG, "ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
+    FMTLOG(fmtlog::DBG, "LastPrice {}", pDepthMarketData->LastPrice);
+    FMTLOG(fmtlog::DBG, "Volume {}", pDepthMarketData->Volume);
+    FMTLOG(fmtlog::DBG, "PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
+    FMTLOG(fmtlog::DBG, "PreClosePrice {}", pDepthMarketData->PreClosePrice);
+    FMTLOG(fmtlog::DBG, "PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
+    FMTLOG(fmtlog::DBG, "OpenPrice {}", pDepthMarketData->OpenPrice);
+    FMTLOG(fmtlog::DBG, "HighestPrice {}", pDepthMarketData->HighestPrice);
+    FMTLOG(fmtlog::DBG, "LowestPrice {}", pDepthMarketData->LowestPrice);
+    FMTLOG(fmtlog::DBG, "Turnover {}", pDepthMarketData->Turnover);
+    FMTLOG(fmtlog::DBG, "OpenInterest {}", pDepthMarketData->OpenInterest);
+    FMTLOG(fmtlog::DBG, "ClosePrice {}", pDepthMarketData->ClosePrice);
+    FMTLOG(fmtlog::DBG, "SettlementPrice {}", pDepthMarketData->SettlementPrice);
+    FMTLOG(fmtlog::DBG, "UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
+    FMTLOG(fmtlog::DBG, "PreDelta {}", pDepthMarketData->PreDelta);
+    FMTLOG(fmtlog::DBG, "CurrDelta {}", pDepthMarketData->CurrDelta);
+    FMTLOG(fmtlog::DBG, "UpdateTime {}", pDepthMarketData->UpdateTime);
+    FMTLOG(fmtlog::DBG, "UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
+    FMTLOG(fmtlog::DBG, "BidPrice1 {}", pDepthMarketData->BidPrice1);
+    FMTLOG(fmtlog::DBG, "BidVolume1 {}", pDepthMarketData->BidVolume1);
+    FMTLOG(fmtlog::DBG, "AskPrice1 {}", pDepthMarketData->AskPrice1);
+    FMTLOG(fmtlog::DBG, "AskVolume1 {}", pDepthMarketData->AskVolume1);
+    FMTLOG(fmtlog::DBG, "BidPrice2 {}", pDepthMarketData->BidPrice2);
+    FMTLOG(fmtlog::DBG, "BidVolume2 {}", pDepthMarketData->BidVolume2);
+    FMTLOG(fmtlog::DBG, "AskPrice2 {}", pDepthMarketData->AskPrice2);
+    FMTLOG(fmtlog::DBG, "AskVolume2 {}", pDepthMarketData->AskVolume2);
+    FMTLOG(fmtlog::DBG, "BidPrice3 {}", pDepthMarketData->BidPrice3);
+    FMTLOG(fmtlog::DBG, "BidVolume3 {}", pDepthMarketData->BidVolume3);
+    FMTLOG(fmtlog::DBG, "AskPrice3 {}", pDepthMarketData->AskPrice3);
+    FMTLOG(fmtlog::DBG, "AskVolume3 {}", pDepthMarketData->AskVolume3);
+    FMTLOG(fmtlog::DBG, "BidPrice4 {}", pDepthMarketData->BidPrice4);
+    FMTLOG(fmtlog::DBG, "BidVolume4 {}", pDepthMarketData->BidVolume4);
+    FMTLOG(fmtlog::DBG, "AskPrice4 {}", pDepthMarketData->AskPrice4);
+    FMTLOG(fmtlog::DBG, "AskVolume4 {}", pDepthMarketData->AskVolume4);
+    FMTLOG(fmtlog::DBG, "BidPrice5 {}", pDepthMarketData->BidPrice5);
+    FMTLOG(fmtlog::DBG, "BidVolume5 {}", pDepthMarketData->BidVolume5);
+    FMTLOG(fmtlog::DBG, "AskPrice5 {}", pDepthMarketData->AskPrice5);
+    FMTLOG(fmtlog::DBG, "AskVolume5 {}", pDepthMarketData->AskVolume5);
+    FMTLOG(fmtlog::DBG, "AveragePrice {}", pDepthMarketData->AveragePrice);
 }
 
 void REMMarketGateWay::OnEqsConnected()
@@ -179,12 +179,12 @@ void REMMarketGateWay::OnEqsConnected()
 
 void REMMarketGateWay::OnEqsDisconnected()
 {
-    m_Logger->Log->warn("REMMarketGateWay::OnEqsDisconnected");
+    FMTLOG(fmtlog::WRN, "REMMarketGateWay::OnEqsDisconnected");
 }
 
 void REMMarketGateWay::OnLoginResponse(bool bSuccess, const char* pReason)
 {
-    m_Logger->Log->info("REMMarketGateWay::OnLoginResponse");
+    FMTLOG(fmtlog::INF, "REMMarketGateWay::OnLoginResponse");
     for(auto it = m_TickerPropertyList.begin(); it != m_TickerPropertyList.end(); it++)
     {
         m_pEESQuoteApi->RegisterSymbol(EesEqsIntrumentType::EQS_FUTURE, it->Ticker.c_str());
@@ -213,29 +213,29 @@ void REMMarketGateWay::OnWriteTextLog(EesEqsLogLevel nlevel, const char* pLogTex
 {
     if(EesEqsLogLevel::QUOTE_LOG_LV_DEBUG == nlevel)
     {
-        m_Logger->Log->debug("REMMarketGateWay::OnWriteTextLog {}", pLogText);
+        FMTLOG(fmtlog::DBG, "REMMarketGateWay::OnWriteTextLog {}", pLogText);
     }
     else if(EesEqsLogLevel::QUOTE_LOG_LV_INFO == nlevel)
     {
-        m_Logger->Log->info("REMMarketGateWay::OnWriteTextLog {}", pLogText);
+        FMTLOG(fmtlog::INF, "REMMarketGateWay::OnWriteTextLog {}", pLogText);
     }
     else if(EesEqsLogLevel::QUOTE_LOG_LV_WARN == nlevel)
     {
-        m_Logger->Log->warn("REMMarketGateWay::OnWriteTextLog {}", pLogText);
+        FMTLOG(fmtlog::WRN, "REMMarketGateWay::OnWriteTextLog {}", pLogText);
     }
     else if(EesEqsLogLevel::QUOTE_LOG_LV_ERROR == nlevel)
     {
-        m_Logger->Log->error("REMMarketGateWay::OnWriteTextLog {}", pLogText);
+        FMTLOG(fmtlog::ERR, "REMMarketGateWay::OnWriteTextLog {}", pLogText);
     }
     else if(EesEqsLogLevel::QUOTE_LOG_LV_FATAL == nlevel)
     {
-        m_Logger->Log->error("REMMarketGateWay::OnWriteTextLog {}", pLogText);
+        FMTLOG(fmtlog::ERR, "REMMarketGateWay::OnWriteTextLog {}", pLogText);
     }
 }
 
 void REMMarketGateWay::OnSymbolRegisterResponse(EesEqsIntrumentType chInstrumentType, const char* pSymbol, bool bSuccess)
 {
-    m_Logger->Log->info("REMMarketGateWay::OnSymbolRegisterResponse Ticker:{} bSuccess:{}", pSymbol, bSuccess);
+    FMTLOG(fmtlog::INF, "REMMarketGateWay::OnSymbolRegisterResponse Ticker:{} bSuccess:{}", pSymbol, bSuccess);
     if(!bSuccess)
     {
         m_pEESQuoteApi->RegisterSymbol(chInstrumentType, pSymbol);
@@ -244,10 +244,10 @@ void REMMarketGateWay::OnSymbolRegisterResponse(EesEqsIntrumentType chInstrument
 
 void REMMarketGateWay::OnSymbolUnregisterResponse(EesEqsIntrumentType chInstrumentType, const char* pSymbol, bool bSuccess)
 {
-    m_Logger->Log->info("REMMarketGateWay::OnSymbolUnregisterResponse Ticker:{} bSuccess:{}", pSymbol, bSuccess);
+    FMTLOG(fmtlog::INF, "REMMarketGateWay::OnSymbolUnregisterResponse Ticker:{} bSuccess:{}", pSymbol, bSuccess);
 }
 
 void REMMarketGateWay::OnSymbolListResponse(EesEqsIntrumentType chInstrumentType, const char* pSymbol, bool bLast)
 {
-    m_Logger->Log->info("REMMarketGateWay::OnSymbolListResponse Ticker:{} bSuccess:{}", pSymbol, bLast);
+    FMTLOG(fmtlog::INF, "REMMarketGateWay::OnSymbolListResponse Ticker:{} bSuccess:{}", pSymbol, bLast);
 }   

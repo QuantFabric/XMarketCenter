@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 PROJECT(REMMarket)
 
 set(CMAKE_CXX_FLAGS "-fPIC")
+add_compile_options(-fno-gnu-unique)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 SET(AppVersion 0.3.0)
@@ -11,8 +12,10 @@ SET(MarketGateWay_Version ${PROJECT_NAME}_${AppVersion})
 #SET(CMAKE_BUILD_TYPE "Release")
 #SET(CMAKE_BUILD_TYPE "debug")
 SET(CMAKE_BUILD_TYPE "RelWithDebInfo")
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+add_definitions(-DFMT_HEADER_ONLY)
+add_definitions(-DFMTLOG_HEADER_ONLY)
 
 macro(Get_CommitID SO_COMMITID)
     find_package(Git QUIET)     # 查找Git，QUIET静默方式不报错
@@ -58,18 +61,17 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../Utils/)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../MarketAPI/)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../)
 
-# SPDLog
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/SPDLog/1.8.5/include/)
-link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/SPDLog/1.8.5/lib)
+# FMTLogger
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/FMTLogger/include/)
+link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/FMTLogger/lib)
 # YAML-CPP
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/YAML-CPP/0.9.0/include/)
 link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/YAML-CPP/0.9.0/lib)
-# REM 3.1.3.49
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/REM/3.1.3.49/include)
-link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/REM/3.1.3.49/lib)
+# REM 4.2.4.79
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/REM/4.2.4.79/include)
+link_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../../XAPI/REM/4.2.4.79/lib)
 
-set(SOURCES REMMarketGateWay.cpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/../../../Utils/Logger.cpp)
+set(SOURCES REMMarketGateWay.cpp)
 add_library(${MarketGateWay_Version} SHARED ${SOURCES})
 
-target_link_libraries(${MarketGateWay_Version} spdlog yaml-cpp EESQuoteApi dl)   
+target_link_libraries(${MarketGateWay_Version} yaml-cpp EESQuoteApi dl)   

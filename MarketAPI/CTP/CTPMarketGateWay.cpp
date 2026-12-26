@@ -14,15 +14,15 @@ bool CTPMarketGateWay::LoadAPIConfig()
     std::string errorBuffer;
     if(Utils::LoadCTPMarkeSourceConfig(m_MarketCenterConfig.APIConfig.c_str(), m_CTPMarketSourceConfig, errorBuffer))
     {
-        m_Logger->Log->info("CTPMarketGateWay::LoadCTPMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
-        m_Logger->Log->info("CTPMarketGateWay FrontAddr:{} BrokerID:{} Account:{} TickerListPath:{}", 
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::LoadCTPMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay FrontAddr:{} BrokerID:{} Account:{} TickerListPath:{}",
                             m_CTPMarketSourceConfig.FrontAddr, m_CTPMarketSourceConfig.BrokerID,
                             m_CTPMarketSourceConfig.Account, m_CTPMarketSourceConfig.TickerListPath);
     }
     else
     {
         ret = false;
-        m_Logger->Log->error("CTPMarketGateWay::LoadCTPMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
+        FMTLOG(fmtlog::ERR, "CTPMarketGateWay::LoadCTPMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
     }
     std::string app_log_path;
     char* p = getenv("APP_LOG_PATH");
@@ -69,7 +69,7 @@ void CTPMarketGateWay::Run()
     // 设置行情前置地址
     m_pMdUserApi->RegisterFront(const_cast<char *>(m_CTPMarketSourceConfig.FrontAddr.c_str()));
     m_pMdUserApi->Init();
-    m_Logger->Log->info("CTPMarketGateWay::Start FrontAddress:{}", m_CTPMarketSourceConfig.FrontAddr);
+    FMTLOG(fmtlog::INF, "CTPMarketGateWay::Start FrontAddress:{}", m_CTPMarketSourceConfig.FrontAddr);
     // 等到线程退出
     m_pMdUserApi->Join();
 }
@@ -87,27 +87,27 @@ void CTPMarketGateWay::GetAPIVersion(std::string& APIVersion)
 
 void CTPMarketGateWay::OnFrontConnected()
 {
-    m_Logger->Log->info("CTPMarketGateWay::OnFrontConnected 建立网络连接成功");
+    FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnFrontConnected 建立网络连接成功");
     CThostFtdcReqUserLoginField loginReq;
     memset(&loginReq, 0, sizeof(loginReq));
     strcpy(loginReq.BrokerID, m_CTPMarketSourceConfig.BrokerID.c_str());
     strcpy(loginReq.UserID, m_CTPMarketSourceConfig.Account.c_str());
     strcpy(loginReq.Password, m_CTPMarketSourceConfig.Password.c_str());
-    m_Logger->Log->info("CTPMarketGateWay::OnFrontConnected FrontAddr:{} BrokerID:{} UserID:{}", 
+    FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnFrontConnected FrontAddr:{} BrokerID:{} UserID:{}",
                         m_CTPMarketSourceConfig.FrontAddr, m_CTPMarketSourceConfig.BrokerID, m_CTPMarketSourceConfig.Account);
     static int requestID = 0;
     int rt = m_pMdUserApi->ReqUserLogin(&loginReq, requestID++);
     if (!rt)
-        m_Logger->Log->info("CTPMarketGateWay::ReqUserLogin 发送登录请求成功");
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::ReqUserLogin 发送登录请求成功");
     else
-        m_Logger->Log->warn("CTPMarketGateWay::ReqUserLogin 发送登录请求失败");
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::ReqUserLogin 发送登录请求失败");
 }
 
 void CTPMarketGateWay::OnFrontDisconnected(int nReason)
 {
     char buffer[32] = {0};
     sprintf(buffer, "0X%X", nReason);
-    m_Logger->Log->warn("CTPMarketGateWay::OnFrontDisconnected 网络连接断开, 错误码:{}", buffer);
+    FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnFrontDisconnected 网络连接断开, 错误码:{}", buffer);
 }
 
 void CTPMarketGateWay::OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
@@ -115,13 +115,13 @@ void CTPMarketGateWay::OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin
     bool bResult = pRspInfo && (pRspInfo->ErrorID != 0);
     if (bIsLast && !bResult)
     {
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin 账户登录成功");
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin 交易日:{}", pRspUserLogin->TradingDay);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin 登录时间:{}", pRspUserLogin->LoginTime);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin 经纪商:{}", pRspUserLogin->BrokerID);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin 账户名:{}", pRspUserLogin->UserID);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin SystemName:{}", pRspUserLogin->SystemName);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogin ApiVersion:{}", m_pMdUserApi->GetApiVersion());
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin 账户登录成功");
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin 交易日:{}", pRspUserLogin->TradingDay);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin 登录时间:{}", pRspUserLogin->LoginTime);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin 经纪商:{}", pRspUserLogin->BrokerID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin 账户名:{}", pRspUserLogin->UserID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin SystemName:{}", pRspUserLogin->SystemName);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogin ApiVersion:{}", m_pMdUserApi->GetApiVersion());
 
         // 读取合约配置
         int total_count = m_TickerPropertyList.size();
@@ -145,9 +145,9 @@ void CTPMarketGateWay::OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin
             // 开始订阅行情
             int rt = m_pMdUserApi->SubscribeMarketData(instruments, batch_size);
             if (!rt)
-                m_Logger->Log->info("CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求成功", i, batch_size);
+                FMTLOG(fmtlog::INF, "CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求成功", i, batch_size);
             else
-                m_Logger->Log->warn("CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求失败", i, batch_size);
+                FMTLOG(fmtlog::WRN, "CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求失败", i, batch_size);
 
             for (size_t j = 0; j < batch_size; j++)
             {
@@ -168,9 +168,9 @@ void CTPMarketGateWay::OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin
             // 开始订阅行情
             int rt = m_pMdUserApi->SubscribeMarketData(instruments, batch_size);
             if (!rt)
-                m_Logger->Log->info("CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求成功", i, batch_size);
+                FMTLOG(fmtlog::INF, "CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求成功", i, batch_size);
             else
-                m_Logger->Log->warn("CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求失败", i, batch_size);
+                FMTLOG(fmtlog::WRN, "CTPMarketGateWay::SubscribeMarketData 第{}批次{}个合约发送订阅行情请求失败", i, batch_size);
 
             for (size_t j = 0; j < batch_size; j++)
             {
@@ -181,7 +181,7 @@ void CTPMarketGateWay::OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin
     }
     else
     {
-        m_Logger->Log->warn("CTPMarketGateWay::OnRspUserLogin 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnRspUserLogin 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
 }
 
@@ -190,13 +190,13 @@ void CTPMarketGateWay::OnRspUserLogout(CThostFtdcUserLogoutField *pUserLogout, C
     bool bResult = pRspInfo && (pRspInfo->ErrorID != 0);
     if (!bResult)
     {
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogout 账户登出成功");
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogout 经纪商:{}", pUserLogout->BrokerID);
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUserLogout 账户:{}", pUserLogout->UserID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogout 账户登出成功");
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogout 经纪商:{}", pUserLogout->BrokerID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUserLogout 账户:{}", pUserLogout->UserID);
     }
     else
     {
-        m_Logger->Log->warn("CTPMarketGateWay::OnRspUserLogout 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnRspUserLogout 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }  
 }
 
@@ -205,7 +205,7 @@ void CTPMarketGateWay::OnRspError(CThostFtdcRspInfoField *pRspInfo, int nRequest
     bool bResult = pRspInfo && (pRspInfo->ErrorID != 0);
     if (bResult)
     {
-        m_Logger->Log->warn("CTPMarketGateWay::OnRspError 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnRspError 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
 }
 
@@ -214,25 +214,25 @@ void CTPMarketGateWay::OnRspSubMarketData(CThostFtdcSpecificInstrumentField *pSp
     bool bResult = pRspInfo && (pRspInfo->ErrorID != 0);
     if (!bResult && pSpecificInstrument != NULL)
     {
-        m_Logger->Log->info("CTPMarketGateWay::OnRspSubMarketData 订阅行情成功 合约代码:{}", pSpecificInstrument->InstrumentID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspSubMarketData 订阅行情成功 合约代码:{}", pSpecificInstrument->InstrumentID);
     }
     else
     {
-        m_Logger->Log->warn("CTPMarketGateWay::OnRspSubMarketData 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnRspSubMarketData 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
 }
 
 void CTPMarketGateWay::OnRspUnSubMarketData(CThostFtdcSpecificInstrumentField *pSpecificInstrument, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
 {
     bool bResult = pRspInfo && (pRspInfo->ErrorID != 0);
-    m_Logger->Log->debug("CTPMarketGateWay::OnRspUnSubMarketData ErrorID={}, ErrorMsg={} nRequestID={} bIsLast={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID, bIsLast);
+    FMTLOG(fmtlog::DBG, "CTPMarketGateWay::OnRspUnSubMarketData ErrorID={}, ErrorMsg={} nRequestID={} bIsLast={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID, bIsLast);
     if (!bResult)
     {
-        m_Logger->Log->info("CTPMarketGateWay::OnRspUnSubMarketData 取消订阅行情成功 合约代码:{}", pSpecificInstrument->InstrumentID);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnRspUnSubMarketData 取消订阅行情成功 合约代码:{}", pSpecificInstrument->InstrumentID);
     }
     else
     {
-        m_Logger->Log->warn("CTPMarketGateWay::OnRspUnSubMarketData 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        FMTLOG(fmtlog::WRN, "CTPMarketGateWay::OnRspUnSubMarketData 返回错误，ErrorID={}, {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
 }
 
@@ -254,7 +254,7 @@ void CTPMarketGateWay::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField *pDep
         message.MessageType = Message::EMessageType::EFutureMarketData;
         memcpy(&message.FutureMarketData, &m_MarketData, sizeof(message.FutureMarketData));
         while(!m_MarketMessageQueue.Push(message));
-        m_Logger->Log->debug("CTPMarketGateWay::OnRtnDepthMarketData Tick:{} Ticker:{}", 
+        FMTLOG(fmtlog::DBG, "CTPMarketGateWay::OnRtnDepthMarketData Tick:{} Ticker:{}",
                             message.FutureMarketData.Tick, message.FutureMarketData.Ticker);
     }
 }
@@ -307,48 +307,48 @@ void CTPMarketGateWay::ParseMarketData(const CThostFtdcDepthMarketDataField& dep
 
 void CTPMarketGateWay::PrintDepthMarketData(const CThostFtdcDepthMarketDataField *pDepthMarketData)
 {
-    m_Logger->Log->debug("====================================={}===============================", pDepthMarketData->InstrumentID);
-    m_Logger->Log->debug("TradingDay {}", pDepthMarketData->TradingDay);
-    m_Logger->Log->debug("ExchangeID {}", pDepthMarketData->ExchangeID);
-    m_Logger->Log->debug("Ticker {}", pDepthMarketData->InstrumentID);
-    m_Logger->Log->debug("ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
-    m_Logger->Log->debug("LastPrice {}", pDepthMarketData->LastPrice);
-    m_Logger->Log->debug("Volume {}", pDepthMarketData->Volume);
-    m_Logger->Log->debug("PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
-    m_Logger->Log->debug("PreClosePrice {}", pDepthMarketData->PreClosePrice);
-    m_Logger->Log->debug("PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
-    m_Logger->Log->debug("OpenPrice {}", pDepthMarketData->OpenPrice);
-    m_Logger->Log->debug("HighestPrice {}", pDepthMarketData->HighestPrice);
-    m_Logger->Log->debug("LowestPrice {}", pDepthMarketData->LowestPrice);
-    m_Logger->Log->debug("Turnover {}", pDepthMarketData->Turnover);
-    m_Logger->Log->debug("OpenInterest {}", pDepthMarketData->OpenInterest);
-    m_Logger->Log->debug("ClosePrice {}", pDepthMarketData->ClosePrice);
-    m_Logger->Log->debug("SettlementPrice {}", pDepthMarketData->SettlementPrice);
-    m_Logger->Log->debug("UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
-    m_Logger->Log->debug("PreDelta {}", pDepthMarketData->PreDelta);
-    m_Logger->Log->debug("CurrDelta {}", pDepthMarketData->CurrDelta);
-    m_Logger->Log->debug("UpdateTime {}", pDepthMarketData->UpdateTime);
-    m_Logger->Log->debug("UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
-    m_Logger->Log->debug("BidPrice1 {}", pDepthMarketData->BidPrice1);
-    m_Logger->Log->debug("BidVolume1 {}", pDepthMarketData->BidVolume1);
-    m_Logger->Log->debug("AskPrice1 {}", pDepthMarketData->AskPrice1);
-    m_Logger->Log->debug("AskVolume1 {}", pDepthMarketData->AskVolume1);
-    m_Logger->Log->debug("BidPrice2 {}", pDepthMarketData->BidPrice2);
-    m_Logger->Log->debug("BidVolume2 {}", pDepthMarketData->BidVolume2);
-    m_Logger->Log->debug("AskPrice2 {}", pDepthMarketData->AskPrice2);
-    m_Logger->Log->debug("AskVolume2 {}", pDepthMarketData->AskVolume2);
-    m_Logger->Log->debug("BidPrice3 {}", pDepthMarketData->BidPrice3);
-    m_Logger->Log->debug("BidVolume3 {}", pDepthMarketData->BidVolume3);
-    m_Logger->Log->debug("AskPrice3 {}", pDepthMarketData->AskPrice3);
-    m_Logger->Log->debug("AskVolume3 {}", pDepthMarketData->AskVolume3);
-    m_Logger->Log->debug("BidPrice4 {}", pDepthMarketData->BidPrice4);
-    m_Logger->Log->debug("BidVolume4 {}", pDepthMarketData->BidVolume4);
-    m_Logger->Log->debug("AskPrice4 {}", pDepthMarketData->AskPrice4);
-    m_Logger->Log->debug("AskVolume4 {}", pDepthMarketData->AskVolume4);
-    m_Logger->Log->debug("BidPrice5 {}", pDepthMarketData->BidPrice5);
-    m_Logger->Log->debug("BidVolume5 {}", pDepthMarketData->BidVolume5);
-    m_Logger->Log->debug("AskPrice5 {}", pDepthMarketData->AskPrice5);
-    m_Logger->Log->debug("AskVolume5 {}", pDepthMarketData->AskVolume5);
-    m_Logger->Log->debug("AveragePrice {}", pDepthMarketData->AveragePrice);
-    m_Logger->Log->debug("ActionDay {}", pDepthMarketData->ActionDay);
+    FMTLOG(fmtlog::DBG, "====================================={}===============================", pDepthMarketData->InstrumentID);
+    FMTLOG(fmtlog::DBG, "TradingDay {}", pDepthMarketData->TradingDay);
+    FMTLOG(fmtlog::DBG, "ExchangeID {}", pDepthMarketData->ExchangeID);
+    FMTLOG(fmtlog::DBG, "Ticker {}", pDepthMarketData->InstrumentID);
+    FMTLOG(fmtlog::DBG, "ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
+    FMTLOG(fmtlog::DBG, "LastPrice {}", pDepthMarketData->LastPrice);
+    FMTLOG(fmtlog::DBG, "Volume {}", pDepthMarketData->Volume);
+    FMTLOG(fmtlog::DBG, "PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
+    FMTLOG(fmtlog::DBG, "PreClosePrice {}", pDepthMarketData->PreClosePrice);
+    FMTLOG(fmtlog::DBG, "PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
+    FMTLOG(fmtlog::DBG, "OpenPrice {}", pDepthMarketData->OpenPrice);
+    FMTLOG(fmtlog::DBG, "HighestPrice {}", pDepthMarketData->HighestPrice);
+    FMTLOG(fmtlog::DBG, "LowestPrice {}", pDepthMarketData->LowestPrice);
+    FMTLOG(fmtlog::DBG, "Turnover {}", pDepthMarketData->Turnover);
+    FMTLOG(fmtlog::DBG, "OpenInterest {}", pDepthMarketData->OpenInterest);
+    FMTLOG(fmtlog::DBG, "ClosePrice {}", pDepthMarketData->ClosePrice);
+    FMTLOG(fmtlog::DBG, "SettlementPrice {}", pDepthMarketData->SettlementPrice);
+    FMTLOG(fmtlog::DBG, "UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
+    FMTLOG(fmtlog::DBG, "PreDelta {}", pDepthMarketData->PreDelta);
+    FMTLOG(fmtlog::DBG, "CurrDelta {}", pDepthMarketData->CurrDelta);
+    FMTLOG(fmtlog::DBG, "UpdateTime {}", pDepthMarketData->UpdateTime);
+    FMTLOG(fmtlog::DBG, "UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
+    FMTLOG(fmtlog::DBG, "BidPrice1 {}", pDepthMarketData->BidPrice1);
+    FMTLOG(fmtlog::DBG, "BidVolume1 {}", pDepthMarketData->BidVolume1);
+    FMTLOG(fmtlog::DBG, "AskPrice1 {}", pDepthMarketData->AskPrice1);
+    FMTLOG(fmtlog::DBG, "AskVolume1 {}", pDepthMarketData->AskVolume1);
+    FMTLOG(fmtlog::DBG, "BidPrice2 {}", pDepthMarketData->BidPrice2);
+    FMTLOG(fmtlog::DBG, "BidVolume2 {}", pDepthMarketData->BidVolume2);
+    FMTLOG(fmtlog::DBG, "AskPrice2 {}", pDepthMarketData->AskPrice2);
+    FMTLOG(fmtlog::DBG, "AskVolume2 {}", pDepthMarketData->AskVolume2);
+    FMTLOG(fmtlog::DBG, "BidPrice3 {}", pDepthMarketData->BidPrice3);
+    FMTLOG(fmtlog::DBG, "BidVolume3 {}", pDepthMarketData->BidVolume3);
+    FMTLOG(fmtlog::DBG, "AskPrice3 {}", pDepthMarketData->AskPrice3);
+    FMTLOG(fmtlog::DBG, "AskVolume3 {}", pDepthMarketData->AskVolume3);
+    FMTLOG(fmtlog::DBG, "BidPrice4 {}", pDepthMarketData->BidPrice4);
+    FMTLOG(fmtlog::DBG, "BidVolume4 {}", pDepthMarketData->BidVolume4);
+    FMTLOG(fmtlog::DBG, "AskPrice4 {}", pDepthMarketData->AskPrice4);
+    FMTLOG(fmtlog::DBG, "AskVolume4 {}", pDepthMarketData->AskVolume4);
+    FMTLOG(fmtlog::DBG, "BidPrice5 {}", pDepthMarketData->BidPrice5);
+    FMTLOG(fmtlog::DBG, "BidVolume5 {}", pDepthMarketData->BidVolume5);
+    FMTLOG(fmtlog::DBG, "AskPrice5 {}", pDepthMarketData->AskPrice5);
+    FMTLOG(fmtlog::DBG, "AskVolume5 {}", pDepthMarketData->AskVolume5);
+    FMTLOG(fmtlog::DBG, "AveragePrice {}", pDepthMarketData->AveragePrice);
+    FMTLOG(fmtlog::DBG, "ActionDay {}", pDepthMarketData->ActionDay);
 }

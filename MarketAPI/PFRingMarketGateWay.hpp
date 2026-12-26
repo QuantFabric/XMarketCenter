@@ -31,7 +31,7 @@ public:
     virtual void Run()
     {
         m_PacketSocket = socket(PF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-        m_Logger->Log->info("PFRingMarketGateWay::Run Capture Packet m_IPDiagramLen:{} m_MessageLen:{} m_PacketSocket:{}", 
+        FMTLOG(fmtlog::INF, "PFRingMarketGateWay::Run Capture Packet m_IPDiagramLen:{} m_MessageLen:{} m_PacketSocket:{}",
                             m_IPDiagramLen, m_MessageLen, m_PacketSocket);
         bool ret = true;
         ret = ret && SetPromisc(m_PacketSocket, m_Device.c_str(), 1);
@@ -90,7 +90,7 @@ public:
                             while(!m_MarketMessageQueue.Push(message));
                             TickerSet.insert(Ticker);
                         }
-                        m_Logger->Log->debug("PFRingMarketGateWay::Run Ticker:{} Tick:{}", Ticker, m_MarketData.Tick);
+                        FMTLOG(fmtlog::DBG, "PFRingMarketGateWay::Run Ticker:{} Tick:{}", Ticker, m_MarketData.Tick);
                     }
                 }
                 pHead->tp_status = TP_STATUS_KERNEL;
@@ -116,7 +116,7 @@ protected:
                 ret = true;
             }
         }
-        m_Logger->Log->info("PFRingMarketGateWay::InitRingBuffer Socket:{} ret:{}", sockfd, ret);
+        FMTLOG(fmtlog::INF, "PFRingMarketGateWay::InitRingBuffer Socket:{} ret:{}", sockfd, ret);
         return ret;
     }
 protected:

@@ -1,7 +1,6 @@
 #include "HPPackClient.h"
 
 bool HPPackClient::m_Connected;
-extern Utils::Logger *gLogger;
 Utils::LockFreeQueue<Message::PackMessage> HPPackClient::m_MarketMessageQueue;
 
 HPPackClient::HPPackClient(const char *ip, unsigned int port)
@@ -28,17 +27,14 @@ void HPPackClient::Start()
 {
     if(m_Connected)
         return ;
-    char errorString[512] = {0};
     if (::HP_Client_Start(m_pClient, (LPCTSTR)m_ServerIP.c_str(), m_ServerPort, false))
     {
-        sprintf(errorString, "HPPackClient::Start connected to server[%s:%d]", m_ServerIP.c_str(), m_ServerPort);
-        Utils::gLogger->Log->info(errorString);
+        FMTLOG(fmtlog::INF, "HPPackClient::Start connected to server[{}:{}]", m_ServerIP, m_ServerPort);
     }
     else
     {
-        sprintf(errorString, "HPPackClient::Start connected to server[%s:%d] failed, error code:%d error massage:%s",
-                m_ServerIP.c_str(), m_ServerPort, ::HP_Client_GetLastError(m_pClient), HP_Client_GetLastErrorDesc(m_pClient));
-        Utils::gLogger->Log->warn(errorString);
+        FMTLOG(fmtlog::WRN, "HPPackClient::Start connected to server[{}:{}] failed, error code:{} error massage:{}",
+                m_ServerIP, m_ServerPort, ::HP_Client_GetLastError(m_pClient), HP_Client_GetLastErrorDesc(m_pClient));
     }
 }
 
@@ -76,7 +72,7 @@ void HPPackClient::SendData(const unsigned char *pBuffer, int iLength)
     static std::list<Message::PackMessage> bufferQueue;
     if(!m_Connected)
     {
-        Utils::gLogger->Log->warn("HPPackClient::SendData, disconnected to server");
+        FMTLOG(fmtlog::WRN, "HPPackClient::SendData, disconnected to server");
         Message::PackMessage message;
         memset(&message, 0, sizeof(message));
         memcpy(&message, pBuffer, sizeof(message));
@@ -92,7 +88,7 @@ void HPPackClient::SendData(const unsigned char *pBuffer, int iLength)
     bool ret = ::HP_Client_Send(m_pClient, pBuffer, iLength);
     if(!ret)
     {
-        Utils::gLogger->Log->warn("HPPackClient::SendData failed, sys error code:{}, error message:{}",
+        FMTLOG(fmtlog::WRN, "HPPackClient::SendData failed, sys error code:{}, error message:{}",
                                     SYS_GetLastError(), ::HP_Client_GetLastErrorDesc(m_pClient));
     }
 }
@@ -136,9 +132,7 @@ En_HP_HandleResult __stdcall HPPackClient::OnClose(HP_Server pSender, HP_CONNID 
     ::HP_Client_GetLocalAddress(pSender, szAddress, &iAddressLen, &usPort);
     m_Connected = false;
 
-    char errorString[512] = {0};
-    sprintf(errorString, "HPPackClient::OnClose connID:%d %s:%d closed, sys error code:%d, error message:%s",
+    FMTLOG(fmtlog::WRN, "HPPackClient::OnClose connID:{} {}:{} closed, sys error code:{}, error message:{}",
             dwConnID, szAddress, usPort, SYS_GetLastError(), ::HP_Client_GetLastErrorDesc(pSender));
-    Utils::gLogger->Log->warn(errorString);
     return HR_OK;
 }

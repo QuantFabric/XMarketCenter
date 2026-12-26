@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include "ThostFtdcMdApi.h"
 #include "YMLConfig.hpp"
-#include "Logger.h"
 #include "MarketGateWay.hpp"
 #include "PackMessage.hpp"
 

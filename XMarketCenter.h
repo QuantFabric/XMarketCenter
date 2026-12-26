@@ -5,7 +5,6 @@
 #include "phmap.h"
 #include "Singleton.hpp"
 #include "YMLConfig.hpp"
-#include "Logger.h"
 #include "PackMessage.hpp"
 #include "XPluginEngine.hpp"
 #include "MarketData.hpp"
@@ -13,6 +12,7 @@
 #include "HPPackClient.h"
 #include "PubServer.hpp"
 #include "DataLogger.hpp"
+#include "FMTLogger.hpp"
 
 
 class XMarketCenter

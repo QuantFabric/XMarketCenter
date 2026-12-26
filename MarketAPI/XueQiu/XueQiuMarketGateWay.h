@@ -13,7 +13,6 @@
 #include "YMLConfig.hpp"
 #include "MarketData.hpp"
 #include "Singleton.hpp"
-#include "Logger.h"
 #include "CrawlerMarketGateWay.hpp"
 
 class XueQiuMarketGateWay : public CrawlerMarketGateWay

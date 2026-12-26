@@ -1,4 +1,4 @@
-#include "Logger.h"
+#include "FMTLogger.hpp"
 #include "XMarketCenter.h"
 #include <stdio.h>
 
@@ -55,10 +55,8 @@ int main(int argc, char *argv[])
     {
         app_log_path = p;
     }
-    Utils::gLogger = Utils::Singleton<Utils::Logger>::GetInstance();
-    Utils::gLogger->setLogPath(app_log_path, "XMarketCenter");
-    Utils::gLogger->Init();
-    Utils::gLogger->setDebugLevel(debug);
+    FMTLog::Logger::Init(app_log_path, "XMarketCenter");
+    FMTLog::Logger::SetDebugLevel(debug);
     std::string cmd;
     for(int i = 0; i < argc; i++)
     {
