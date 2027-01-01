@@ -5,7 +5,7 @@ set(CMAKE_CXX_FLAGS "-fPIC")
 add_compile_options(-fno-gnu-unique)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-SET(AppVersion 0.3.0)
+SET(AppVersion 0.4.0)
 SET(MarketGateWay_Version ${PROJECT_NAME}_${AppVersion})
 
 # 默认输出debug版

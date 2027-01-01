@@ -12,15 +12,32 @@ bool REMMarketGateWay::LoadAPIConfig()
 {
     bool ret = true;
     std::string errorBuffer;
-    if(Utils::LoadREMMarkeSourceConfig(m_MarketCenterConfig.APIConfig.c_str(), m_REMMarketSourceConfig, errorBuffer))
+    if(ConfigUtil::LoadREMMarkeConfig(m_MarketCenterConfig.APIConfig.c_str(), m_REMMarketConfig, errorBuffer))
     {
         FMTLOG(fmtlog::INF, "REMMarketGateWay::LoadREMMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
         FMTLOG(fmtlog::INF, "REMMarketGateWay Account:{} Password:{} FrontIP:{} FrontPort:{} MultiCastIP:{} MultiCastPort:{} LocalIP:{} LocalPort:{} TickerListPath:{}",
-                            m_REMMarketSourceConfig.Account, m_REMMarketSourceConfig.Password,
-                            m_REMMarketSourceConfig.FrontIP, m_REMMarketSourceConfig.FrontPort,
-                            m_REMMarketSourceConfig.MultiCastIP, m_REMMarketSourceConfig.MultiCastPort,
-                            m_REMMarketSourceConfig.LocalIP, m_REMMarketSourceConfig.LocalPort,
-                            m_REMMarketSourceConfig.TickerListPath);
+                            m_REMMarketConfig.Account, m_REMMarketConfig.Password,
+                            m_REMMarketConfig.FrontIP, m_REMMarketConfig.FrontPort,
+                            m_REMMarketConfig.MultiCastIP, m_REMMarketConfig.MultiCastPort,
+                            m_REMMarketConfig.LocalIP, m_REMMarketConfig.LocalPort,
+                            m_REMMarketConfig.TickerListPath);
+        uint32_t sec = 0;
+        for(int i = 0; i < m_MarketCenterConfig.IntContinuousAuctionPeriod.size(); i++)
+        {
+            ConfigUtil::Int64TradingPeriod item = m_MarketCenterConfig.IntContinuousAuctionPeriod.at(i);
+            sec += (item.second - item.first);
+        }
+        uint32_t capacity = m_TickerPropertyMap.size() * sec * 2;
+        capacity = ((capacity / 100 ) + 1) * 100;
+        m_SharedQueue = PerfUtil::SHMSPMCQueue<Message::TFutureMarketData>::Create(m_MarketCenterConfig.FutureL2.c_str(), capacity);
+        if(m_SharedQueue.Valid())
+        {
+            FMTLOG(fmtlog::INF, "REMMarketGateWay::SHMSPMCQueue Create successed, FutureL2:{}", m_MarketCenterConfig.FutureL2);
+        }  
+        else
+        {
+            FMTLOG(fmtlog::ERR, "REMMarketGateWay::SHMSPMCQueue Create failed, FutureL2:{}", m_MarketCenterConfig.FutureL2);
+        } 
     }
     else
     {
@@ -42,8 +59,8 @@ void REMMarketGateWay::Run()
     {
         EqsTcpInfo addressInfo;
         memset(&addressInfo, 0, sizeof(addressInfo));
-        strncpy(addressInfo.m_eqsIp, m_REMMarketSourceConfig.FrontIP.c_str(), sizeof(addressInfo.m_eqsIp));
-        addressInfo.m_eqsPort = m_REMMarketSourceConfig.FrontPort;
+        strncpy(addressInfo.m_eqsIp, m_REMMarketConfig.FrontIP.c_str(), sizeof(addressInfo.m_eqsIp));
+        addressInfo.m_eqsPort = m_REMMarketConfig.FrontPort;
         std::vector<EqsTcpInfo> TCPVector;
         TCPVector.push_back(addressInfo);
         m_pEESQuoteApi->ConnServer(TCPVector, this);
@@ -52,10 +69,10 @@ void REMMarketGateWay::Run()
     {
         EqsMulticastInfo MultiCastAddress;
         memset(&MultiCastAddress, 0, sizeof(MultiCastAddress));
-        strncpy(MultiCastAddress.m_mcIp, m_REMMarketSourceConfig.MultiCastIP.c_str(), sizeof(MultiCastAddress.m_mcIp));
-        MultiCastAddress.m_mcPort = m_REMMarketSourceConfig.MultiCastPort;
-        strncpy(MultiCastAddress.m_mcLoacalIp, m_REMMarketSourceConfig.LocalIP.c_str(), sizeof(MultiCastAddress.m_mcLoacalIp));
-        MultiCastAddress.m_mcLocalPort = m_REMMarketSourceConfig.LocalPort;
+        strncpy(MultiCastAddress.m_mcIp, m_REMMarketConfig.MultiCastIP.c_str(), sizeof(MultiCastAddress.m_mcIp));
+        MultiCastAddress.m_mcPort = m_REMMarketConfig.MultiCastPort;
+        strncpy(MultiCastAddress.m_mcLoacalIp, m_REMMarketConfig.LocalIP.c_str(), sizeof(MultiCastAddress.m_mcLoacalIp));
+        MultiCastAddress.m_mcLocalPort = m_REMMarketConfig.LocalPort;
         // CFFEX, DCE, CZCE, SHFE, SHH, SHZ
         strncpy(MultiCastAddress.m_exchangeId, m_MarketCenterConfig.ExchangeID.c_str(), sizeof(MultiCastAddress.m_exchangeId));
         std::vector<EqsMulticastInfo> UDPVector;
@@ -75,25 +92,29 @@ void REMMarketGateWay::GetAPIVersion(std::string& APIVersion)
     APIVersion = API_VERSION;
 }
 
-void REMMarketGateWay::ParseMarketData(const EESMarketDepthQuoteData& DepthQuoteData, MarketData::TFutureMarketData& tickData)
+void REMMarketGateWay::ParseMarketData(const EESMarketDepthQuoteData& DepthQuoteData, Message::TFutureMarketData& tickData)
 {
     strncpy(tickData.Ticker, DepthQuoteData.InstrumentID, sizeof(tickData.Ticker));
     strncpy(tickData.TradingDay, DepthQuoteData.TradingDay, sizeof(tickData.TradingDay));
-    strncpy(tickData.ActionDay, Utils::getCurrentDay(), sizeof(tickData.ActionDay));
+    strncpy(tickData.ActionDay, TimeUtil::GetCurrentNumberDay(), sizeof(tickData.ActionDay));
     strncpy(tickData.UpdateTime, DepthQuoteData.UpdateTime, sizeof(tickData.UpdateTime));
-    strncpy(tickData.ExchangeID, DepthQuoteData.ExchangeID, sizeof(tickData.ExchangeID));
     tickData.MillSec = DepthQuoteData.UpdateMillisec;
     tickData.LastPrice = DepthQuoteData.LastPrice;
     tickData.Volume = DepthQuoteData.Volume;
     tickData.Turnover = DepthQuoteData.Turnover;
     tickData.PreSettlementPrice = DepthQuoteData.PreSettlementPrice;
-    tickData.PreClosePrice = DepthQuoteData.PreClosePrice;
+    tickData.SettlementPrice = DepthQuoteData.SettlementPrice;
+    tickData.PreOpenInterest = DepthQuoteData.PreOpenInterest;
     tickData.OpenInterest = DepthQuoteData.OpenInterest;
     tickData.OpenPrice = DepthQuoteData.OpenPrice;
-    tickData.HighestPrice = DepthQuoteData.HighestPrice;
-    tickData.LowestPrice = DepthQuoteData.LowestPrice;
+    tickData.ClosePrice = DepthQuoteData.ClosePrice;
+    tickData.PreClosePrice = DepthQuoteData.PreClosePrice;
+    tickData.HighPrice = DepthQuoteData.HighestPrice;
+    tickData.LowPrice = DepthQuoteData.LowestPrice;
     tickData.UpperLimitPrice = DepthQuoteData.UpperLimitPrice;
     tickData.LowerLimitPrice = DepthQuoteData.LowerLimitPrice;
+    tickData.PreDelta = DepthQuoteData.PreDelta;
+    tickData.CurrDelta = DepthQuoteData.CurrDelta;
 
     tickData.BidPrice1 = DepthQuoteData.BidPrice1;
     tickData.BidVolume1 = DepthQuoteData.BidVolume1;
@@ -119,61 +140,17 @@ void REMMarketGateWay::ParseMarketData(const EESMarketDepthQuoteData& DepthQuote
     tickData.BidVolume5 = DepthQuoteData.BidVolume5;
     tickData.AskPrice5 = DepthQuoteData.AskPrice5;
     tickData.AskVolume5 = DepthQuoteData.AskVolume5;
-}
 
-void REMMarketGateWay::PrintDepthMarketData(const EESMarketDepthQuoteData* pDepthMarketData)
-{
-    FMTLOG(fmtlog::DBG, "====================================={}===============================", pDepthMarketData->InstrumentID);
-    FMTLOG(fmtlog::DBG, "TradingDay {}", pDepthMarketData->TradingDay);
-    FMTLOG(fmtlog::DBG, "ExchangeID {}", pDepthMarketData->ExchangeID);
-    FMTLOG(fmtlog::DBG, "Ticker {}", pDepthMarketData->InstrumentID);
-    FMTLOG(fmtlog::DBG, "ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
-    FMTLOG(fmtlog::DBG, "LastPrice {}", pDepthMarketData->LastPrice);
-    FMTLOG(fmtlog::DBG, "Volume {}", pDepthMarketData->Volume);
-    FMTLOG(fmtlog::DBG, "PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
-    FMTLOG(fmtlog::DBG, "PreClosePrice {}", pDepthMarketData->PreClosePrice);
-    FMTLOG(fmtlog::DBG, "PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
-    FMTLOG(fmtlog::DBG, "OpenPrice {}", pDepthMarketData->OpenPrice);
-    FMTLOG(fmtlog::DBG, "HighestPrice {}", pDepthMarketData->HighestPrice);
-    FMTLOG(fmtlog::DBG, "LowestPrice {}", pDepthMarketData->LowestPrice);
-    FMTLOG(fmtlog::DBG, "Turnover {}", pDepthMarketData->Turnover);
-    FMTLOG(fmtlog::DBG, "OpenInterest {}", pDepthMarketData->OpenInterest);
-    FMTLOG(fmtlog::DBG, "ClosePrice {}", pDepthMarketData->ClosePrice);
-    FMTLOG(fmtlog::DBG, "SettlementPrice {}", pDepthMarketData->SettlementPrice);
-    FMTLOG(fmtlog::DBG, "UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
-    FMTLOG(fmtlog::DBG, "PreDelta {}", pDepthMarketData->PreDelta);
-    FMTLOG(fmtlog::DBG, "CurrDelta {}", pDepthMarketData->CurrDelta);
-    FMTLOG(fmtlog::DBG, "UpdateTime {}", pDepthMarketData->UpdateTime);
-    FMTLOG(fmtlog::DBG, "UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
-    FMTLOG(fmtlog::DBG, "BidPrice1 {}", pDepthMarketData->BidPrice1);
-    FMTLOG(fmtlog::DBG, "BidVolume1 {}", pDepthMarketData->BidVolume1);
-    FMTLOG(fmtlog::DBG, "AskPrice1 {}", pDepthMarketData->AskPrice1);
-    FMTLOG(fmtlog::DBG, "AskVolume1 {}", pDepthMarketData->AskVolume1);
-    FMTLOG(fmtlog::DBG, "BidPrice2 {}", pDepthMarketData->BidPrice2);
-    FMTLOG(fmtlog::DBG, "BidVolume2 {}", pDepthMarketData->BidVolume2);
-    FMTLOG(fmtlog::DBG, "AskPrice2 {}", pDepthMarketData->AskPrice2);
-    FMTLOG(fmtlog::DBG, "AskVolume2 {}", pDepthMarketData->AskVolume2);
-    FMTLOG(fmtlog::DBG, "BidPrice3 {}", pDepthMarketData->BidPrice3);
-    FMTLOG(fmtlog::DBG, "BidVolume3 {}", pDepthMarketData->BidVolume3);
-    FMTLOG(fmtlog::DBG, "AskPrice3 {}", pDepthMarketData->AskPrice3);
-    FMTLOG(fmtlog::DBG, "AskVolume3 {}", pDepthMarketData->AskVolume3);
-    FMTLOG(fmtlog::DBG, "BidPrice4 {}", pDepthMarketData->BidPrice4);
-    FMTLOG(fmtlog::DBG, "BidVolume4 {}", pDepthMarketData->BidVolume4);
-    FMTLOG(fmtlog::DBG, "AskPrice4 {}", pDepthMarketData->AskPrice4);
-    FMTLOG(fmtlog::DBG, "AskVolume4 {}", pDepthMarketData->AskVolume4);
-    FMTLOG(fmtlog::DBG, "BidPrice5 {}", pDepthMarketData->BidPrice5);
-    FMTLOG(fmtlog::DBG, "BidVolume5 {}", pDepthMarketData->BidVolume5);
-    FMTLOG(fmtlog::DBG, "AskPrice5 {}", pDepthMarketData->AskPrice5);
-    FMTLOG(fmtlog::DBG, "AskVolume5 {}", pDepthMarketData->AskVolume5);
-    FMTLOG(fmtlog::DBG, "AveragePrice {}", pDepthMarketData->AveragePrice);
+    tickData.AveragePrice = DepthQuoteData.AveragePrice;
+    strncpy(tickData.RecvMarketTime, TimeUtil::GetCurrentTimeUs(), sizeof(tickData.RecvMarketTime));
 }
 
 void REMMarketGateWay::OnEqsConnected()
 {
     EqsLoginParam loginParam;
     memset(&loginParam, 0, sizeof(loginParam));
-    strncpy(loginParam.m_loginId, m_REMMarketSourceConfig.Account.c_str(), sizeof(loginParam.m_loginId));
-    strncpy(loginParam.m_password, m_REMMarketSourceConfig.Password.c_str(), sizeof(loginParam.m_password));
+    strncpy(loginParam.m_loginId, m_REMMarketConfig.Account.c_str(), sizeof(loginParam.m_loginId));
+    strncpy(loginParam.m_password, m_REMMarketConfig.Password.c_str(), sizeof(loginParam.m_password));
     m_pEESQuoteApi->LoginToEqs(loginParam);
 }
 
@@ -195,16 +172,22 @@ void REMMarketGateWay::OnQuoteUpdated(EesEqsIntrumentType chInstrumentType, EESM
 {
     if(EesEqsIntrumentType::EQS_FUTURE == chInstrumentType)
     {
-        std::string Ticker = pDepthQuoteData->InstrumentID;
-        auto it = m_TickerExchangeMap.find(Ticker);
-        if(it != m_TickerExchangeMap.end())
+        // 处理订阅合约行情数据
+        auto it = m_TickerExchangeMap.find(pDepthQuoteData->InstrumentID);
+        if (it != m_TickerExchangeMap.end())
         {
+            memset(&m_MarketData, 0, sizeof(m_MarketData));
             ParseMarketData(*pDepthQuoteData, m_MarketData);
-            Message::PackMessage message;
-            memset(&message, 0, sizeof(message));
-            message.MessageType = Message::EMessageType::EFutureMarketData;
-            memcpy(&message.FutureMarketData, &m_MarketData, sizeof(message.FutureMarketData));
-            while(!m_MarketMessageQueue.Push(message));
+            // 写入共享内存队列
+            if(!m_SharedQueue->Push(m_MarketData))
+            {
+                FMTLOG(fmtlog::ERR, "REMMarketGateWay::ParseMarketData Push msg to Queue failed");
+                log_future_data(m_MarketData, fmtlog::ERR);
+            }
+            else
+            {
+                log_future_data(m_MarketData);
+            }
         }
     }
 }
@@ -250,4 +233,4 @@ void REMMarketGateWay::OnSymbolUnregisterResponse(EesEqsIntrumentType chInstrume
 void REMMarketGateWay::OnSymbolListResponse(EesEqsIntrumentType chInstrumentType, const char* pSymbol, bool bLast)
 {
     FMTLOG(fmtlog::INF, "REMMarketGateWay::OnSymbolListResponse Ticker:{} bSuccess:{}", pSymbol, bLast);
-}   
+}

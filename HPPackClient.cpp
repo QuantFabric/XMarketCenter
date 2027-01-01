@@ -1,7 +1,7 @@
 #include "HPPackClient.h"
 
 bool HPPackClient::m_Connected;
-Utils::LockFreeQueue<Message::PackMessage> HPPackClient::m_MarketMessageQueue;
+PerfUtil::LockFreeQueue<Message::PackMessage> HPPackClient::m_MarketMessageQueue(1 << 10);
 
 HPPackClient::HPPackClient(const char *ip, unsigned int port)
 {

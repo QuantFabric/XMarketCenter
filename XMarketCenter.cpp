@@ -1,12 +1,12 @@
 #include "XMarketCenter.h"
+#include "StringUtil.hpp"
+#include "TimeUtil.hpp"
 
 using namespace std;
 XMarketCenter::XMarketCenter()
 {
     m_PackClient = NULL;
-    m_PubServer = NULL;
     m_MarketGateWay = NULL;
-    m_DataLogger = NULL;
 }
 
 XMarketCenter::~XMarketCenter()
@@ -15,12 +15,8 @@ XMarketCenter::~XMarketCenter()
     {
         delete m_PackClient;
         m_PackClient = NULL;
-        delete m_PubServer;
-        m_PubServer = NULL;
         delete m_MarketGateWay;
         m_MarketGateWay = NULL;
-        delete m_DataLogger;
-        m_DataLogger = NULL;
     }
 }
 
@@ -28,23 +24,24 @@ bool XMarketCenter::LoadConfig(const char *yml)
 {
     bool ret = true;
     std::string errorBuffer;
-    if(Utils::LoadMarketCenterConfig(yml, m_MarketCenterConfig, errorBuffer))
+    if(ConfigUtil::LoadMarketCenterConfig(yml, m_MarketCenterConfig, errorBuffer))
     {
         FMTLOG(fmtlog::INF, "XMarketCenter::LoadConfig {} successed", yml);
-        FMTLOG(fmtlog::INF, "MarketCenter::LoadConfig ExchangeID:{} ServerIP:{} Port:{} TotalTick:{} MarketServer:{} "
-                "RecvTimeOut:{} APIConfig:{} TickerListPath:{} ToMonitor:{} Future:{} SaveData:{}",
-                m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.ServerIP, 
-                m_MarketCenterConfig.Port, m_MarketCenterConfig.TotalTick,
-                m_MarketCenterConfig.MarketServer, m_MarketCenterConfig.RecvTimeOut, 
-                m_MarketCenterConfig.APIConfig, m_MarketCenterConfig.TickerListPath,
-                m_MarketCenterConfig.ToMonitor, m_MarketCenterConfig.Future, m_MarketCenterConfig.SaveData);
+        FMTLOG(fmtlog::INF, "MarketCenter::LoadConfig ExchangeID:{} ServerIP:{} Port:{} APIConfig:{} TickerListPath:{} ToMonitor:{}",
+                m_MarketCenterConfig.ExchangeID, m_MarketCenterConfig.ServerIP, m_MarketCenterConfig.Port, 
+                m_MarketCenterConfig.APIConfig, m_MarketCenterConfig.TickerListPath, m_MarketCenterConfig.ToMonitor);
+        FMTLOG(fmtlog::INF, "MarketCenter::LoadConfig FutureL2:{} SSEIndex:{} SSETickOrder:{} SSETickTrade:{} SSESnapShot:{} "
+                            "SZEIndex:{} SZETickOrder:{} SZETickTrade:{} SZESnapShot:{} ",
+                m_MarketCenterConfig.FutureL2, m_MarketCenterConfig.SSEIndex, m_MarketCenterConfig.SSETickOrder, m_MarketCenterConfig.SSETickTrade, 
+                m_MarketCenterConfig.SSESnapShot, m_MarketCenterConfig.SZEIndex, m_MarketCenterConfig.SZETickOrder,
+                m_MarketCenterConfig.SZETickTrade, m_MarketCenterConfig.SZESnapShot);
     }
     else
     {
         ret = false;
         FMTLOG(fmtlog::ERR, "XMarketCenter::LoadConfig {} failed, {}", yml, errorBuffer);
     }
-    if(Utils::LoadTickerList(m_MarketCenterConfig.TickerListPath.c_str(), m_TickerPropertyVec, errorBuffer))
+    if(ConfigUtil::LoadTickerList(m_MarketCenterConfig.TickerListPath.c_str(), m_TickerPropertyVec, errorBuffer))
     {
         FMTLOG(fmtlog::INF, "XMarketCenter::LoadTickerList {} successed", m_MarketCenterConfig.TickerListPath);
         for(auto it = m_TickerPropertyVec.begin(); it != m_TickerPropertyVec.end(); ++it)
@@ -89,7 +86,6 @@ void XMarketCenter::LoadMarketGateWay(const std::string& soPath)
 
 void XMarketCenter::Run()
 {
-    m_DataLogger = Utils::Singleton<DataLogger>::GetInstance();
     // 信息采集客户端
     m_PackClient = new HPPackClient(m_MarketCenterConfig.ServerIP.c_str(), m_MarketCenterConfig.Port);
     m_PackClient->Start();
@@ -102,24 +98,15 @@ void XMarketCenter::Run()
     message.EventLog.Level = Message::EEventLogLevel::EINFO;
     strncpy(message.EventLog.App, "XMarketCenter", sizeof(message.EventLog.App));
     snprintf(message.EventLog.Event, sizeof(message.EventLog.Event), 
-                    "XMarketCenter %s Start, MarketServer:%s", 
-                    m_MarketCenterConfig.ExchangeID.c_str(), m_MarketCenterConfig.MarketServer.c_str());
-    strncpy(message.EventLog.UpdateTime, Utils::getCurrentTimeUs(), sizeof(message.EventLog.UpdateTime));
+            "XMarketCenter %s Start", m_MarketCenterConfig.ExchangeID.c_str());
+    strncpy(message.EventLog.UpdateTime, TimeUtil::GetCurrentTimeUs(), sizeof(message.EventLog.UpdateTime));
     m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&message), sizeof(message));
 
     // Update App Status
     InitAppStatus();
-    // 启动行情发布服务
-    FMTLOG(fmtlog::INF, "XMarketCenter::Run Start PubServer");
-    m_PubServer = new PubServer();
-    m_PubServer->Start(m_MarketCenterConfig.MarketServer, m_MarketCenterConfig.CPUSET.at(2));
 
     m_pPullThread = new std::thread(&XMarketCenter::PullMarketData, this);
-    m_pHandleThread = new std::thread(&XMarketCenter::HandleMarketData, this);
-    
-    m_PubServer->Join();
     m_pPullThread->join();
-    m_pHandleThread->join();
 }
 
 void XMarketCenter::PullMarketData()
@@ -129,136 +116,6 @@ void XMarketCenter::PullMarketData()
     {
         FMTLOG(fmtlog::INF, "XMarketCenter::PullMarketData start thread to pull Market Data. CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(0), ret);
         m_MarketGateWay->Run();
-    }
-}
-
-void XMarketCenter::HandleMarketData()
-{
-    bool ret = Utils::ThreadBind(pthread_self(), m_MarketCenterConfig.CPUSET.at(1));
-    FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData start thread CPU:{} ret:{}", m_MarketCenterConfig.CPUSET.at(1), ret);
-    Message::PackMessage msg;
-    if(m_MarketCenterConfig.BusinessType == Message::EBusinessType::EFUTURE)
-    {
-        FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData Future Market Data");
-        while (true)
-        {
-            // receive data from queue to update last data
-            while (true)
-            {
-                bool ret = m_MarketGateWay->m_MarketMessageQueue.Pop(msg);
-                if(ret)
-                {
-                    bool ok = MarketData::Check(msg.FutureMarketData);
-                    if(ok)
-                    {
-                        FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Future Ticker:{}", msg.FutureMarketData.Ticker);
-                        if(m_PubServer->Push(msg))
-                        {
-                        }
-                        else
-                        {
-                            FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Future Data failed, Ticker:{} PubServer m_SendQueue full",
-                                                    msg.FutureMarketData.Ticker);
-                        }
-                        // Forward to Monitor
-                        if(m_MarketCenterConfig.ToMonitor)
-                        {
-                            m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&msg), sizeof(msg));
-                        }
-                        if(m_MarketCenterConfig.SaveData)
-                        {
-                            m_DataLogger->WriteFutureMarketData(msg.FutureMarketData);
-                        }
-                    }
-                }
-                else
-                {
-                    break;
-                }
-            }
-            // Update Spot Market Data
-            while (true)
-            {
-                bool ret = m_PackClient->m_MarketMessageQueue.Pop(msg);
-                if(ret)
-                {
-                    FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Spot Ticker:{}", msg.FutureMarketData.Ticker);
-                    if(m_PubServer->Push(msg))
-                    {
-                    }
-                    else
-                    {
-                        FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Spot Data failed, Ticker:{} PubServer m_SendQueue full",
-                                                    msg.FutureMarketData.Ticker);
-                    }
-                }
-                else
-                {
-                    break;
-                }
-            }
-            
-        }
-    }
-    else if(m_MarketCenterConfig.BusinessType == Message::EBusinessType::ESPOT)
-    {
-        FMTLOG(fmtlog::INF, "XMarketCenter::HandleMarketData Spot Market Data");
-        // 现货行情数据处理
-        while(true)
-        {
-            // reload PackClient when timeout greater equals to 10s
-            static unsigned long prevtimestamp = Utils::getTimeMs();
-            unsigned long currenttimestamp = Utils::getTimeMs();
-            if(currenttimestamp - prevtimestamp >=  10 * 1000)
-            {
-                m_PackClient->ReConnect();
-                prevtimestamp = currenttimestamp;
-            }
-            bool ret = m_MarketGateWay->m_MarketMessageQueue.Pop(msg);
-            if(ret)
-            {
-                // Forward to Monitor
-                if(m_MarketCenterConfig.ToMonitor)
-                {
-                    m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&msg), sizeof(msg));
-                }
-                FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Ticker:{} UpdateTime:{}",
-                                         msg.SpotMarketData.Ticker, msg.SpotMarketData.UpdateTime);
-            }
-            m_PackClient->m_MarketMessageQueue.Pop(msg);
-        }
-    }
-    else if(m_MarketCenterConfig.BusinessType == Message::EBusinessType::ESTOCK)
-    {
-        while(true)
-        {
-            // receive data from queue to update last data
-            while (true)
-            {
-                bool ret = m_MarketGateWay->m_MarketMessageQueue.Pop(msg);
-                if(ret)
-                {
-                    FMTLOG(fmtlog::DBG, "XMarketCenter::HandleMarketData Receive Stock Ticker:{}", msg.StockMarketData.Ticker);
-                    if(m_PubServer->Push(msg))
-                    {
-                    }
-                    else
-                    {
-                        FMTLOG(fmtlog::ERR, "XMarketCenter::HandleMarketData Send Stock Data failed, Ticker:{} PubServer m_SendQueue full",
-                                                msg.StockMarketData.Ticker);
-                    }
-                    // Forward to Monitor
-                    if(m_MarketCenterConfig.ToMonitor)
-                    {
-                        m_PackClient->SendData(reinterpret_cast<const unsigned char *>(&msg), sizeof(msg));
-                    }
-                }
-                else
-                {
-                    break;
-                }
-            }
-        }
     }
 }
 
@@ -274,11 +131,11 @@ void XMarketCenter::InitAppStatus()
 void XMarketCenter::UpdateAppStatus(const std::string& cmd, Message::TAppStatus& AppStatus)
 {
     std::vector<std::string> ItemVec;
-    Utils::Split(cmd, " ", ItemVec);
+    StringUtil::Split(cmd, " ", ItemVec);
     std::string Account;
     for(int i = 0; i < ItemVec.size(); i++)
     {
-        if(Utils::equalWith(ItemVec.at(i), "-a"))
+        if(StringUtil::EqualWith(ItemVec.at(i), "-a"))
         {
             Account = ItemVec.at(i + 1);
             break;
@@ -287,7 +144,7 @@ void XMarketCenter::UpdateAppStatus(const std::string& cmd, Message::TAppStatus&
     strncpy(AppStatus.Account, Account.c_str(), sizeof(AppStatus.Account));
 
     std::vector<std::string> Vec;
-    Utils::Split(ItemVec.at(0), "/", Vec);
+    StringUtil::Split(ItemVec.at(0), "/", Vec);
     std::string AppName = Vec.at(Vec.size() - 1);
     strncpy(AppStatus.AppName, AppName.c_str(), sizeof(AppStatus.AppName));
     AppStatus.PID = getpid();
@@ -317,7 +174,7 @@ void XMarketCenter::UpdateAppStatus(const std::string& cmd, Message::TAppStatus&
     std::string APIVersion;
     m_MarketGateWay->GetAPIVersion(APIVersion);
     strncpy(AppStatus.APIVersion, APIVersion.c_str(), sizeof(AppStatus.APIVersion));
-    strncpy(AppStatus.StartTime, Utils::getCurrentTimeUs(), sizeof(AppStatus.StartTime));
-    strncpy(AppStatus.LastStartTime, Utils::getCurrentTimeUs(), sizeof(AppStatus.LastStartTime));
-    strncpy(AppStatus.UpdateTime, Utils::getCurrentTimeUs(), sizeof(AppStatus.UpdateTime));
+    strncpy(AppStatus.StartTime, TimeUtil::GetCurrentTimeUs(), sizeof(AppStatus.StartTime));
+    strncpy(AppStatus.LastStartTime, TimeUtil::GetCurrentTimeUs(), sizeof(AppStatus.LastStartTime));
+    strncpy(AppStatus.UpdateTime, TimeUtil::GetCurrentTimeUs(), sizeof(AppStatus.UpdateTime));
 }

@@ -4,13 +4,11 @@
 #include <algorithm>
 #include "phmap.h"
 #include "Singleton.hpp"
-#include "YMLConfig.hpp"
+#include "ConfigUtil.hpp"
 #include "PackMessage.hpp"
 #include "XPluginEngine.hpp"
-#include "MarketData.hpp"
 #include "MarketAPI/MarketGateWay.hpp"
 #include "HPPackClient.h"
-#include "PubServer.hpp"
 #include "DataLogger.hpp"
 #include "FMTLogger.hpp"
 
@@ -27,13 +25,11 @@ public:
 protected:
     // pull Market Data
     void PullMarketData();
-    void HandleMarketData();
-
     void InitAppStatus();
     void UpdateAppStatus(const std::string& cmd, Message::TAppStatus& AppStatus);
 private:
-    Utils::MarketCenterConfig m_MarketCenterConfig;
-    std::vector<Utils::TickerProperty> m_TickerPropertyVec;
+    ConfigUtil::MarketCenterConfig m_MarketCenterConfig;
+    std::vector<ConfigUtil::TickerProperty> m_TickerPropertyVec;
     phmap::flat_hash_map<std::string, std::string,
                          phmap::Hash<std::string>,
                          phmap::EqualTo<std::string>> m_TickerExchangeMap;
@@ -42,11 +38,8 @@ private:
                          phmap::EqualTo<std::string>> m_TickerIndexMap;
     std::string m_Command;
     HPPackClient *m_PackClient;
-    PubServer* m_PubServer;
     MarketGateWay* m_MarketGateWay;
-    std::thread* m_pHandleThread;
     std::thread* m_pPullThread;
-    DataLogger* m_DataLogger;
 };
 
 #endif // MARKETCENTER_H

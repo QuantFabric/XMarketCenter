@@ -5,9 +5,9 @@
 #include <string.h>
 #include <stdio.h>
 #include "ThostFtdcMdApi.h"
-#include "YMLConfig.hpp"
 #include "MarketGateWay.hpp"
-#include "PackMessage.hpp"
+
+
 
 class CTPMarketGateWay : public MarketGateWay, public CThostFtdcMdSpi
 {
@@ -48,12 +48,13 @@ public:
     void OnRtnDepthMarketData(CThostFtdcDepthMarketDataField *pDepthMarketData);
 private:
     // parse Market Data
-    void ParseMarketData(const CThostFtdcDepthMarketDataField& depthMarketData, MarketData::TFutureMarketData& tickData);
+    void ParseMarketData(const CThostFtdcDepthMarketDataField& depthMarketData, Message::TFutureMarketData& tickData);
     void PrintDepthMarketData(const CThostFtdcDepthMarketDataField* pDepthMarketData);
 private:
-    MarketData::TFutureMarketData m_MarketData;
+    Message::TFutureMarketData m_MarketData;
     CThostFtdcMdApi *m_pMdUserApi;
-    Utils::CTPMarketSourceConfig m_CTPMarketSourceConfig;
+    ConfigUtil::CTPMarketConfig m_CTPMarketConfig;
+    PerfUtil::SHMSPMCQueue<Message::TFutureMarketData> m_SharedQueue;
 };
 
 #endif // CTPMARKETGATEWAY_H

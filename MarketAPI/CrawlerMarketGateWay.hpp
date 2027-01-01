@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "MarketGateWay.hpp"
+#include "StringUtil.hpp"
 
 class CrawlerMarketGateWay : public MarketGateWay
 {
@@ -27,18 +28,19 @@ public:
                 for(int i = 0; i < result.size(); i++)
                 {
                     std::vector<std::string> fields;
-                    Utils::Split(result.at(i), ",", fields);
-                    MarketData::TFutureMarketData data;
+                    StringUtil::Split(result.at(i), ",", fields);
+                    Message::TFutureMarketData data;
                     bool ok = ParseMarketData(fields, data);
                     if(ok)
                     {
                         auto it = m_TickerExchangeMap.find(data.Ticker);
                         if(it != m_TickerExchangeMap.end())
                         {
+                            strncpy(data.ExchangeID, it->second.c_str(), sizeof(data.ExchangeID));
                             Message::PackMessage message;
-                            message.MessageType = Message::EMessageType::ESpotMarketData;
+                            memset(&message, 0, sizeof(message));
+                            message.MessageType = Message::EMessageType::EFutureMarketData;
                             memcpy(&message.FutureMarketData, &data, sizeof(message.FutureMarketData));
-                            strncpy(message.FutureMarketData.ExchangeID, it->second.c_str(), sizeof(message.FutureMarketData.ExchangeID));
                             while(!m_MarketMessageQueue.Push(message));
                         }
                     }
@@ -75,7 +77,7 @@ protected:
         return ret;
     }
 
-    virtual bool ParseMarketData(const std::vector<std::string>& market, MarketData::TFutureMarketData &data) = 0;
+    virtual bool ParseMarketData(const std::vector<std::string>& market, Message::TFutureMarketData &data) = 0;
 protected:
     int m_TimeOut;
     std::string m_Script;

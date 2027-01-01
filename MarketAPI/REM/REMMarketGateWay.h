@@ -5,9 +5,10 @@
 #include <string.h>
 #include <stdio.h>
 #include "EESQuoteApi.h"
-#include "YMLConfig.hpp"
 #include "MarketGateWay.hpp"
 #include "PackMessage.hpp"
+#include "TimeUtil.hpp"
+
 
 class REMMarketGateWay : public MarketGateWay, public EESQuoteEvent
 {
@@ -19,12 +20,12 @@ public:
     virtual void GetCommitID(std::string& CommitID, std::string& UtilsCommitID);
     virtual void GetAPIVersion(std::string& APIVersion);
 protected:
-    void ParseMarketData(const EESMarketDepthQuoteData& DepthQuoteData, MarketData::TFutureMarketData& tickData);
-    void PrintDepthMarketData(const EESMarketDepthQuoteData* pDepthQuoteData);
+    void ParseMarketData(const EESMarketDepthQuoteData& DepthQuoteData, Message::TFutureMarketData& tickData);
 private:
-    MarketData::TFutureMarketData m_MarketData;
+    Message::TFutureMarketData m_MarketData;
     EESQuoteApi *m_pEESQuoteApi;
-    Utils::REMMarketSourceConfig m_REMMarketSourceConfig;
+    ConfigUtil::REMMarketConfig m_REMMarketConfig;
+	PerfUtil::SHMSPMCQueue<Message::TFutureMarketData> m_SharedQueue;
 public:
     /*********************************************************************************
      *  API callback implementation

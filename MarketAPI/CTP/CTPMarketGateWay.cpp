@@ -12,17 +12,34 @@ bool CTPMarketGateWay::LoadAPIConfig()
 {
     bool ret = true;
     std::string errorBuffer;
-    if(Utils::LoadCTPMarkeSourceConfig(m_MarketCenterConfig.APIConfig.c_str(), m_CTPMarketSourceConfig, errorBuffer))
+    if(ConfigUtil::LoadCTPMarkeConfig(m_MarketCenterConfig.APIConfig.c_str(), m_CTPMarketConfig, errorBuffer))
     {
-        FMTLOG(fmtlog::INF, "CTPMarketGateWay::LoadCTPMarkeSourceConfig {} successed", m_MarketCenterConfig.APIConfig);
+        FMTLOG(fmtlog::INF, "CTPMarketGateWay::LoadCTPMarkeConfig {} successed", m_MarketCenterConfig.APIConfig);
         FMTLOG(fmtlog::INF, "CTPMarketGateWay FrontAddr:{} BrokerID:{} Account:{} TickerListPath:{}",
-                            m_CTPMarketSourceConfig.FrontAddr, m_CTPMarketSourceConfig.BrokerID,
-                            m_CTPMarketSourceConfig.Account, m_CTPMarketSourceConfig.TickerListPath);
+                            m_CTPMarketConfig.FrontAddr, m_CTPMarketConfig.BrokerID,
+                            m_CTPMarketConfig.Account, m_CTPMarketConfig.TickerListPath);
+        uint32_t sec = 0;
+        for(int i = 0; i < m_MarketCenterConfig.IntContinuousAuctionPeriod.size(); i++)
+        {
+            ConfigUtil::Int64TradingPeriod item = m_MarketCenterConfig.IntContinuousAuctionPeriod.at(i);
+            sec += (item.second - item.first);
+        }
+        uint32_t capacity = m_TickerPropertyMap.size() * sec * 2;
+        capacity = ((capacity / 100 ) + 1) * 100;
+        m_SharedQueue = PerfUtil::SHMSPMCQueue<Message::TFutureMarketData>::Create(m_MarketCenterConfig.FutureL2.c_str(), capacity);
+        if(m_SharedQueue.Valid())
+        {
+            FMTLOG(fmtlog::INF, "CTPMarketGateWay::SHMSPMCQueue Create successed, FutureL2:{}", m_MarketCenterConfig.FutureL2);
+        }  
+        else
+        {
+            FMTLOG(fmtlog::ERR, "CTPMarketGateWay::SHMSPMCQueue Create failed, FutureL2:{}", m_MarketCenterConfig.FutureL2);
+        } 
     }
     else
     {
         ret = false;
-        FMTLOG(fmtlog::ERR, "CTPMarketGateWay::LoadCTPMarkeSourceConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
+        FMTLOG(fmtlog::ERR, "CTPMarketGateWay::LoadCTPMarkeConfig {} failed, {}", m_MarketCenterConfig.APIConfig, errorBuffer);
     }
     std::string app_log_path;
     char* p = getenv("APP_LOG_PATH");
@@ -61,15 +78,15 @@ void CTPMarketGateWay::Run()
     std::string flow = app_log_path + "/flow/";
     // 创建行情API实例
     m_pMdUserApi = CThostFtdcMdApi::CreateFtdcMdApi(flow.c_str(), 
-                                                    m_CTPMarketSourceConfig.IsUsingUdp, 
-                                                    m_CTPMarketSourceConfig.IsMulticast, 
-                                                    m_CTPMarketSourceConfig.IsProductionMode);
+                                                    m_CTPMarketConfig.IsUsingUdp, 
+                                                    m_CTPMarketConfig.IsMulticast, 
+                                                    m_CTPMarketConfig.IsProductionMode);
     // 注册事件类
     m_pMdUserApi->RegisterSpi(this);
     // 设置行情前置地址
-    m_pMdUserApi->RegisterFront(const_cast<char *>(m_CTPMarketSourceConfig.FrontAddr.c_str()));
+    m_pMdUserApi->RegisterFront(const_cast<char *>(m_CTPMarketConfig.FrontAddr.c_str()));
     m_pMdUserApi->Init();
-    FMTLOG(fmtlog::INF, "CTPMarketGateWay::Start FrontAddress:{}", m_CTPMarketSourceConfig.FrontAddr);
+    FMTLOG(fmtlog::INF, "CTPMarketGateWay::Start FrontAddress:{}", m_CTPMarketConfig.FrontAddr);
     // 等到线程退出
     m_pMdUserApi->Join();
 }
@@ -90,11 +107,11 @@ void CTPMarketGateWay::OnFrontConnected()
     FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnFrontConnected 建立网络连接成功");
     CThostFtdcReqUserLoginField loginReq;
     memset(&loginReq, 0, sizeof(loginReq));
-    strcpy(loginReq.BrokerID, m_CTPMarketSourceConfig.BrokerID.c_str());
-    strcpy(loginReq.UserID, m_CTPMarketSourceConfig.Account.c_str());
-    strcpy(loginReq.Password, m_CTPMarketSourceConfig.Password.c_str());
+    strcpy(loginReq.BrokerID, m_CTPMarketConfig.BrokerID.c_str());
+    strcpy(loginReq.UserID, m_CTPMarketConfig.Account.c_str());
+    strcpy(loginReq.Password, m_CTPMarketConfig.Password.c_str());
     FMTLOG(fmtlog::INF, "CTPMarketGateWay::OnFrontConnected FrontAddr:{} BrokerID:{} UserID:{}",
-                        m_CTPMarketSourceConfig.FrontAddr, m_CTPMarketSourceConfig.BrokerID, m_CTPMarketSourceConfig.Account);
+                        m_CTPMarketConfig.FrontAddr, m_CTPMarketConfig.BrokerID, m_CTPMarketConfig.Account);
     static int requestID = 0;
     int rt = m_pMdUserApi->ReqUserLogin(&loginReq, requestID++);
     if (!rt)
@@ -238,30 +255,29 @@ void CTPMarketGateWay::OnRspUnSubMarketData(CThostFtdcSpecificInstrumentField *p
 
 void CTPMarketGateWay::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField *pDepthMarketData)
 {
-    // print Market Data for Debug
-    // PrintDepthMarketData(pDepthMarketData);
     // 处理订阅合约行情数据
-    std::string recvTime = Utils::getCurrentTimeUs();
     auto it = m_TickerExchangeMap.find(pDepthMarketData->InstrumentID);
     if (it != m_TickerExchangeMap.end())
     {
         memset(&m_MarketData, 0, sizeof(m_MarketData));
-        memcpy(m_MarketData.RecvLocalTime, recvTime.c_str(), sizeof(m_MarketData.RecvLocalTime));
-        strncpy(m_MarketData.ExchangeID, it->second.c_str(), sizeof(m_MarketData.ExchangeID));
         ParseMarketData(*pDepthMarketData, m_MarketData);
-        // 写入行情数据到行情队列
-        Message::PackMessage message;
-        message.MessageType = Message::EMessageType::EFutureMarketData;
-        memcpy(&message.FutureMarketData, &m_MarketData, sizeof(message.FutureMarketData));
-        while(!m_MarketMessageQueue.Push(message));
-        FMTLOG(fmtlog::DBG, "CTPMarketGateWay::OnRtnDepthMarketData Tick:{} Ticker:{}",
-                            message.FutureMarketData.Tick, message.FutureMarketData.Ticker);
+        // 写入共享内存队列
+        if(!m_SharedQueue->Push(m_MarketData))
+        {
+            FMTLOG(fmtlog::ERR, "CTPMarketGateWay::ParseMarketData Push msg to Queue failed");
+            log_future_data(m_MarketData, fmtlog::ERR);
+        }
+        else
+        {
+            log_future_data(m_MarketData);
+        }
     }
 }
 
-void CTPMarketGateWay::ParseMarketData(const CThostFtdcDepthMarketDataField& depthMarketData, MarketData::TFutureMarketData &tickData)
+void CTPMarketGateWay::ParseMarketData(const CThostFtdcDepthMarketDataField& depthMarketData, Message::TFutureMarketData &tickData)
 {
     // numeric_limits<double>::max()
+    strncpy(tickData.ExchangeID, depthMarketData.ExchangeID, sizeof(tickData.ExchangeID));
     strncpy(tickData.Ticker, depthMarketData.InstrumentID, sizeof(tickData.Ticker));
     strncpy(tickData.TradingDay, depthMarketData.TradingDay, sizeof(tickData.TradingDay));
     strncpy(tickData.ActionDay, depthMarketData.ActionDay, sizeof(tickData.ActionDay));
@@ -271,13 +287,18 @@ void CTPMarketGateWay::ParseMarketData(const CThostFtdcDepthMarketDataField& dep
     tickData.Volume = depthMarketData.Volume;
     tickData.Turnover = depthMarketData.Turnover;
     tickData.PreSettlementPrice = depthMarketData.PreSettlementPrice;
-    tickData.PreClosePrice = depthMarketData.PreClosePrice;
+    tickData.SettlementPrice = depthMarketData.SettlementPrice;
+    tickData.PreOpenInterest = depthMarketData.PreOpenInterest;
     tickData.OpenInterest = depthMarketData.OpenInterest;
     tickData.OpenPrice = depthMarketData.OpenPrice;
-    tickData.HighestPrice = depthMarketData.HighestPrice;
-    tickData.LowestPrice = depthMarketData.LowestPrice;
+    tickData.ClosePrice = depthMarketData.ClosePrice;
+    tickData.PreClosePrice = depthMarketData.PreClosePrice;
+    tickData.HighPrice = depthMarketData.HighestPrice;
+    tickData.LowPrice = depthMarketData.LowestPrice;
     tickData.UpperLimitPrice = depthMarketData.UpperLimitPrice;
     tickData.LowerLimitPrice = depthMarketData.LowerLimitPrice;
+    tickData.PreDelta = depthMarketData.PreDelta;
+    tickData.CurrDelta = depthMarketData.CurrDelta;
 
     tickData.BidPrice1 = depthMarketData.BidPrice1;
     tickData.BidVolume1 = depthMarketData.BidVolume1;
@@ -303,52 +324,9 @@ void CTPMarketGateWay::ParseMarketData(const CThostFtdcDepthMarketDataField& dep
     tickData.BidVolume5 = depthMarketData.BidVolume5;
     tickData.AskPrice5 = depthMarketData.AskPrice5;
     tickData.AskVolume5 = depthMarketData.AskVolume5;
-}
 
-void CTPMarketGateWay::PrintDepthMarketData(const CThostFtdcDepthMarketDataField *pDepthMarketData)
-{
-    FMTLOG(fmtlog::DBG, "====================================={}===============================", pDepthMarketData->InstrumentID);
-    FMTLOG(fmtlog::DBG, "TradingDay {}", pDepthMarketData->TradingDay);
-    FMTLOG(fmtlog::DBG, "ExchangeID {}", pDepthMarketData->ExchangeID);
-    FMTLOG(fmtlog::DBG, "Ticker {}", pDepthMarketData->InstrumentID);
-    FMTLOG(fmtlog::DBG, "ExchangeInstID {}", pDepthMarketData->ExchangeInstID);
-    FMTLOG(fmtlog::DBG, "LastPrice {}", pDepthMarketData->LastPrice);
-    FMTLOG(fmtlog::DBG, "Volume {}", pDepthMarketData->Volume);
-    FMTLOG(fmtlog::DBG, "PreSettlementPrice {}", pDepthMarketData->PreSettlementPrice);
-    FMTLOG(fmtlog::DBG, "PreClosePrice {}", pDepthMarketData->PreClosePrice);
-    FMTLOG(fmtlog::DBG, "PreOpenInterest {}", pDepthMarketData->PreOpenInterest);
-    FMTLOG(fmtlog::DBG, "OpenPrice {}", pDepthMarketData->OpenPrice);
-    FMTLOG(fmtlog::DBG, "HighestPrice {}", pDepthMarketData->HighestPrice);
-    FMTLOG(fmtlog::DBG, "LowestPrice {}", pDepthMarketData->LowestPrice);
-    FMTLOG(fmtlog::DBG, "Turnover {}", pDepthMarketData->Turnover);
-    FMTLOG(fmtlog::DBG, "OpenInterest {}", pDepthMarketData->OpenInterest);
-    FMTLOG(fmtlog::DBG, "ClosePrice {}", pDepthMarketData->ClosePrice);
-    FMTLOG(fmtlog::DBG, "SettlementPrice {}", pDepthMarketData->SettlementPrice);
-    FMTLOG(fmtlog::DBG, "UpperLimitPrice {}", pDepthMarketData->UpperLimitPrice);
-    FMTLOG(fmtlog::DBG, "PreDelta {}", pDepthMarketData->PreDelta);
-    FMTLOG(fmtlog::DBG, "CurrDelta {}", pDepthMarketData->CurrDelta);
-    FMTLOG(fmtlog::DBG, "UpdateTime {}", pDepthMarketData->UpdateTime);
-    FMTLOG(fmtlog::DBG, "UpdateMillisec {}", pDepthMarketData->UpdateMillisec);
-    FMTLOG(fmtlog::DBG, "BidPrice1 {}", pDepthMarketData->BidPrice1);
-    FMTLOG(fmtlog::DBG, "BidVolume1 {}", pDepthMarketData->BidVolume1);
-    FMTLOG(fmtlog::DBG, "AskPrice1 {}", pDepthMarketData->AskPrice1);
-    FMTLOG(fmtlog::DBG, "AskVolume1 {}", pDepthMarketData->AskVolume1);
-    FMTLOG(fmtlog::DBG, "BidPrice2 {}", pDepthMarketData->BidPrice2);
-    FMTLOG(fmtlog::DBG, "BidVolume2 {}", pDepthMarketData->BidVolume2);
-    FMTLOG(fmtlog::DBG, "AskPrice2 {}", pDepthMarketData->AskPrice2);
-    FMTLOG(fmtlog::DBG, "AskVolume2 {}", pDepthMarketData->AskVolume2);
-    FMTLOG(fmtlog::DBG, "BidPrice3 {}", pDepthMarketData->BidPrice3);
-    FMTLOG(fmtlog::DBG, "BidVolume3 {}", pDepthMarketData->BidVolume3);
-    FMTLOG(fmtlog::DBG, "AskPrice3 {}", pDepthMarketData->AskPrice3);
-    FMTLOG(fmtlog::DBG, "AskVolume3 {}", pDepthMarketData->AskVolume3);
-    FMTLOG(fmtlog::DBG, "BidPrice4 {}", pDepthMarketData->BidPrice4);
-    FMTLOG(fmtlog::DBG, "BidVolume4 {}", pDepthMarketData->BidVolume4);
-    FMTLOG(fmtlog::DBG, "AskPrice4 {}", pDepthMarketData->AskPrice4);
-    FMTLOG(fmtlog::DBG, "AskVolume4 {}", pDepthMarketData->AskVolume4);
-    FMTLOG(fmtlog::DBG, "BidPrice5 {}", pDepthMarketData->BidPrice5);
-    FMTLOG(fmtlog::DBG, "BidVolume5 {}", pDepthMarketData->BidVolume5);
-    FMTLOG(fmtlog::DBG, "AskPrice5 {}", pDepthMarketData->AskPrice5);
-    FMTLOG(fmtlog::DBG, "AskVolume5 {}", pDepthMarketData->AskVolume5);
-    FMTLOG(fmtlog::DBG, "AveragePrice {}", pDepthMarketData->AveragePrice);
-    FMTLOG(fmtlog::DBG, "ActionDay {}", pDepthMarketData->ActionDay);
+    tickData.AveragePrice = depthMarketData.AveragePrice;
+    tickData.BandingUpperPrice = depthMarketData.BandingUpperPrice;
+    tickData.BandingLowerPrice = depthMarketData.BandingLowerPrice;
+    strncpy(tickData.RecvMarketTime, TimeUtil::GetCurrentTimeUs(), sizeof(tickData.RecvMarketTime));
 }

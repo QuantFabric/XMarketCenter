@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-#include "MarketData.hpp"
+#include "PackMessage.hpp"
 #include "Singleton.hpp"
 
 class DataLogger
@@ -14,7 +14,7 @@ class DataLogger
 public:
     ~DataLogger();
 
-    void WriteFutureMarketData(const MarketData::TFutureMarketData& data);
+    void WriteFutureMarketData(const Message::TFutureMarketData& data);
 
 private:
     DataLogger();

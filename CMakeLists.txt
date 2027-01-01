@@ -6,7 +6,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/build/)
 
-SET(AppVersion 0.9.5)
+SET(AppVersion 0.9.6)
 SET(XMarketCenter_Version ${PROJECT_NAME}_${AppVersion})
 
 set(CMAKE_CXX_FLAGS "-g -fPIC -O3 -Wfatal-errors -Wl,-export-dynamic")
@@ -114,6 +114,5 @@ target_link_libraries(${XMarketCenter_Version} yaml-cpp spdlog pthread hpsocket4
 
 # 编译API SO
 add_subdirectory(MarketAPI)
-add_subdirectory(Capture)
-add_subdirectory(MarketReader)
+add_subdirectory(Tools)
 

@@ -10,7 +10,7 @@
 #include <list>
 #include <unistd.h>
 #include "PackMessage.hpp"
-#include "LockFreeQueue.hpp"
+#include "PerfUtil.hpp"
 #include "FMTLogger.hpp"
 
 class HPPackClient
@@ -24,7 +24,7 @@ public:
     void SendData(const unsigned char *pBuffer, int iLength);
     virtual ~HPPackClient();
 public:
-    static Utils::LockFreeQueue<Message::PackMessage> m_MarketMessageQueue;
+    static PerfUtil::LockFreeQueue<Message::PackMessage> m_MarketMessageQueue;
 protected:
     static En_HP_HandleResult __stdcall OnConnect(HP_Client pSender, HP_CONNID dwConnID);
     static En_HP_HandleResult __stdcall OnSend(HP_Server pSender, HP_CONNID dwConnID, const BYTE *pData, int iLength);

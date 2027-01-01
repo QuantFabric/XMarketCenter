@@ -30,16 +30,17 @@ DataLogger::DataLogger(): m_Impl(new Impl())
 
 DataLogger::~DataLogger() = default;
 
-void DataLogger::WriteFutureMarketData(const MarketData::TFutureMarketData& data)
+void DataLogger::WriteFutureMarketData(const Message::TFutureMarketData& data)
 {
     if(nullptr == m_Impl->logger)
     {
         m_Impl->Init(data.ExchangeID, data.TradingDay);
     }
 
-    m_Impl->logger->info("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
-        data.Ticker,
+    m_Impl->logger->info("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
         data.ExchangeID,
+        data.Ticker,
+        data.TradingDay,
         data.ActionDay,
         data.UpdateTime,
         data.MillSec,
@@ -55,8 +56,8 @@ void DataLogger::WriteFutureMarketData(const MarketData::TFutureMarketData& data
         data.PreOpenInterest,
         data.CurrDelta,
         data.PreDelta,
-        data.HighestPrice,
-        data.LowestPrice,
+        data.HighPrice,
+        data.LowPrice,
         data.UpperLimitPrice,
         data.LowerLimitPrice,
         data.AveragePrice,
